@@ -152,6 +152,7 @@ async function loadCapture() {
     box.addEventListener("change", () => {
       shot.include = box.checked;
       card.classList.toggle("off", !box.checked);
+      syncThreadDelivery();
       renderPreview();
     });
     label.append(box, ` ${shot.label}`);
@@ -342,6 +343,12 @@ function resetThreads() {
   $("threads-more").classList.add("hidden");
 }
 
+function syncThreadDelivery() {
+  const hasImages = includedShots().length > 0;
+  $("thread-delivery-field").classList.toggle("hidden", hasImages);
+  $("thread-delivery-attachments").classList.toggle("hidden", !hasImages);
+}
+
 function syncDestination() {
   const provider = ticketDestination();
   const existing = existingDestination();
@@ -366,6 +373,7 @@ function syncDestination() {
     resetThreads();
     setStatus();
   } else if (existing) {
+    syncThreadDelivery();
     if (state.deviceReady) setT3Status();
     else setStatus(...state.t3Status);
     loadThreads();
@@ -470,9 +478,11 @@ async function loadThreads(more = false) {
   syncSubmit();
   try {
     const projectId = $("project").value;
+    const filter = $("thread-settled").value;
     const page = await clientFor(device.serverId).threads({
       projectId: projectId === "__all__" ? undefined : projectId,
       search: $("thread-search").value.trim(),
+      settled: filter === "all" ? undefined : filter === "settled",
       cursor: more ? state.threadCursor : 0,
     });
     if (seq !== state.threadLoadSeq) return;
@@ -489,7 +499,7 @@ async function loadThreads(more = false) {
     $("thread").value = selected;
     $("thread-status").textContent = state.threads.length
       ? `${state.threads.length} hilos. Elegí dónde enviar la captura.`
-      : "No hay hilos que coincidan. Probá otro proyecto o cambiá la búsqueda.";
+      : "No hay hilos que coincidan. Probá cambiar el filtro, la búsqueda o el proyecto.";
   } catch (error) {
     if (seq !== state.threadLoadSeq) return;
     $("thread-status").textContent = `No se pudieron cargar los hilos: ${error.message}`;
@@ -693,6 +703,7 @@ async function submitCapture() {
       threadId: thread.threadId,
       message,
       attachments,
+      mode: $("thread-delivery").value,
       clientRequestId: state.requestId,
     }) : await client.launchThread({
       title: $("title").value.trim() || autoTitle(state.capture, userText),
@@ -920,6 +931,10 @@ $("thread-search").addEventListener("input", () => {
   resetThreads();
   syncSubmit();
   state.threadSearchTimer = setTimeout(() => loadThreads(), 250);
+});
+$("thread-settled").addEventListener("change", () => loadThreads());
+$("thread-delivery").addEventListener("change", () => {
+  state.requestId = null;
 });
 $("threads-refresh").addEventListener("click", () => loadThreads());
 $("threads-more").addEventListener("click", () => loadThreads(true));

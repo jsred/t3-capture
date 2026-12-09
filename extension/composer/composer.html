@@ -82,9 +82,18 @@
           </div>
         </div>
         <div id="existing-fields" class="stack hidden">
-          <label class="field">Buscar hilo por título
-            <input type="text" id="thread-search" placeholder="Escribí para buscar…" />
-          </label>
+          <div class="grid">
+            <label class="field">Buscar hilo por título
+              <input type="text" id="thread-search" placeholder="Escribí para buscar…" />
+            </label>
+            <label class="field">Estado del hilo
+              <select id="thread-settled">
+                <option value="unsettled" selected>No settled</option>
+                <option value="settled">Settled</option>
+                <option value="all">Todos</option>
+              </select>
+            </label>
+          </div>
           <label class="field">Hilo
             <select id="thread" disabled aria-describedby="thread-status"></select>
           </label>
@@ -93,7 +102,15 @@
             <button type="button" id="threads-refresh">Actualizar</button>
             <button type="button" id="threads-more" class="hidden">Cargar más hilos</button>
           </div>
-          <p class="small muted">Se envía un mensaje con la captura y el contexto. Se mantienen el modelo, los permisos y el workspace del hilo.</p>
+          <label id="thread-delivery-field" class="field">Entrega del mensaje
+            <select id="thread-delivery">
+              <option value="queue">En cola</option>
+              <option value="steer">Steer (turno en curso)</option>
+            </select>
+          </label>
+          <div id="thread-delivery-attachments" class="small muted hidden">
+            Con imágenes, T3 decide cómo entregar el mensaje. Desmarcá las imágenes para elegir entre cola y steer.
+          </div>
         </div>
         <div id="new-fields" class="grid">
           <label class="field" id="workspace-field">

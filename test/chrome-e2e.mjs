@@ -210,16 +210,39 @@ assert.equal(await composer2.locator("#new-fields").isHidden(), true);
 assert.equal(await composer2.locator("#sp-details").isHidden(), true);
 assert.equal(await composer2.locator("#model-section").isHidden(), true);
 assert.equal(await composer2.locator("#submit").isDisabled(), true, "requiere elegir el hilo explícitamente");
+assert.equal(await composer2.inputValue("#thread-settled"), "unsettled");
+assert.equal(mock.threadQueries.at(-1).settled, false);
 assert.equal(await composer2.locator("#thread option").count(), 3, "placeholder y primera página");
+assert.equal(await composer2.locator('#thread option[value="existing-2"]').count(), 0);
+assert.equal(await composer2.locator("#thread-delivery").isHidden(), true);
+assert.match(await composer2.locator("#thread-delivery-attachments").innerText(), /Con imágenes/);
 await composer2.click("#threads-more");
 await composer2.waitForFunction(() => document.getElementById("thread").options.length === 4);
 assert.equal(await composer2.locator("#threads-more").isHidden(), true);
 assert.equal(mock.threadQueries.at(-1).cursor, 2);
+assert.equal(mock.threadQueries.at(-1).settled, false);
+assert.equal(await composer2.locator('#thread option[value="existing-4"]').count(), 1, "un hilo completado puede seguir sin estar settled");
+
+await composer2.selectOption("#thread", "existing-1");
+await composer2.selectOption("#thread-settled", "settled");
+await composer2.waitForSelector('#thread option[value="existing-2"]', { state: "attached" });
+assert.equal(await composer2.locator("#thread option").count(), 2);
+assert.equal(await composer2.inputValue("#thread"), "");
+assert.equal(await composer2.locator("#submit").isDisabled(), true);
+assert.equal(mock.threadQueries.at(-1).settled, true);
+assert.equal(mock.threadQueries.at(-1).cursor, 0);
+
+await composer2.selectOption("#thread-settled", "all");
+await composer2.waitForSelector('#thread option[value="existing-1"]', { state: "attached" });
+assert.equal(await composer2.locator('#thread option[value="existing-2"]').count(), 1);
+assert.equal(Object.hasOwn(mock.threadQueries.at(-1), "settled"), false);
+await composer2.selectOption("#thread-settled", "unsettled");
 
 await composer2.fill("#thread-search", "checkout");
 await composer2.waitForFunction(() => !document.getElementById("thread").disabled && document.getElementById("thread").options.length === 3);
 assert.equal(mock.threadQueries.at(-1).titleContains, "checkout");
 assert.equal(mock.threadQueries.at(-1).projectId, "p1");
+assert.equal(mock.threadQueries.at(-1).settled, false);
 await composer2.selectOption("#thread", "existing-1");
 await composer2.fill("#user-text", "Te paso otra captura del checkout");
 await composer2.click("#preview-details summary");
@@ -252,12 +275,13 @@ assert.equal(mock.sends.length, 1);
 assert.equal(mock.sends[0].tool, "t3_thread_send_attachments");
 assert.equal(mock.sends[0].threadId, "existing-1");
 assert.equal(mock.sends[0].attachments.length, 2);
+assert.equal(Object.hasOwn(mock.sends[0], "mode"), false, "T3 decide el modo cuando hay adjuntos");
 assert.equal(mock.uploads.length, uploadsBeforeSend + 2);
 assert.ok(mock.sends[0].message.startsWith("Te paso otra captura del checkout"));
 assert.ok(!mock.sends[0].message.includes("<instrucciones_del_sistema>"));
 assert.equal(await composer2.getAttribute("#done-link", "href"), `${base}/thread/existing-1`, "usa el link del listado si el envío no devuelve link");
 assert.equal(mock.mcpCalls.filter((n) => n === "t3_thread_launch").length, 1, "no crea otro hilo");
-console.log("✓ hilo existente: búsqueda, paginación, reintentos y envío de 2 PNG al hilo elegido");
+console.log("✓ hilo existente: filtro settled, búsqueda, paginación, reintentos y envío de 2 PNG");
 await composer2.close();
 
 // ---------- captura visible ----------
@@ -287,6 +311,9 @@ await composer3.selectOption("#project", "__all__");
 await composer3.waitForFunction(() => !document.getElementById("thread").disabled);
 await composer3.selectOption("#thread", "scratch-1");
 await composer3.locator("#shots input[type=checkbox]").uncheck();
+assert.equal(await composer3.locator("#thread-delivery").isVisible(), true);
+assert.equal(await composer3.inputValue("#thread-delivery"), "queue");
+assert.equal(await composer3.locator("#thread-delivery-attachments").isHidden(), true);
 await composer3.fill("#user-text", "Solo el contexto, sin imagen");
 const uploadsBeforeText = mock.uploads.length;
 await composer3.locator("#user-text").press("Control+Enter");
@@ -294,6 +321,7 @@ await composer3.waitForSelector("#done:not(.hidden)");
 assert.equal(mock.uploads.length, uploadsBeforeText);
 assert.equal(mock.sends[1].tool, "t3_thread_send");
 assert.equal(mock.sends[1].threadId, "scratch-1");
+assert.equal(mock.sends[1].mode, "queue");
 assert.ok(mock.sends[1].clientRequestId);
 assert.ok(mock.sends[1].message.startsWith("Solo el contexto, sin imagen"));
 console.log("✓ hilo existente: estado vacío, todos los proyectos/Scratch y envío sin imagen con Ctrl+Enter");
@@ -386,18 +414,22 @@ await composer5.waitForFunction(() => !document.getElementById("submit").disable
 await composer5.selectOption("#destination", "existing");
 await composer5.waitForFunction(() => !document.getElementById("thread").disabled);
 await composer5.selectOption("#thread", "existing-1");
+await composer5.locator("#shots input[type=checkbox]").uncheck();
+await composer5.selectOption("#thread-delivery", "steer");
 mock.truncateNextSendResponse = true;
 const sendsBeforeLostResponse = mock.sends.length;
 await composer5.click("#submit");
 await composer5.waitForFunction(() => document.getElementById("status").textContent.includes("no se pudo confirmar el envío"));
 assert.equal(mock.sends.length, sendsBeforeLostResponse + 1);
+assert.equal(mock.sends.at(-1).tool, "t3_thread_send");
+assert.equal(mock.sends.at(-1).mode, "steer");
 assert.equal(await composer5.locator("#done").isHidden(), true);
 assert.ok(await composer5.evaluate(async () => {
   const { getCapture } = await import(chrome.runtime.getURL("lib/db.js"));
   return !!(await getCapture(new URLSearchParams(location.search).get("id")));
 }), "conserva la captura cuando no puede confirmar el resultado");
 await composer5.close();
-console.log("✓ respuesta de envío perdida: no reintenta automáticamente y conserva la captura con aviso");
+console.log("✓ steer sin imágenes y respuesta perdida: conserva la captura con aviso para evitar duplicados");
 
 // Regresión: cambiar de destino no borra el error de conexión ni habilita proyectos viejos.
 mock.projectListError = "T3 no pudo cargar los proyectos";

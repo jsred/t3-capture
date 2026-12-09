@@ -28,10 +28,11 @@ export async function startMockT3({ label = "Mac simulada" } = {}) {
     links: [], threadListError: null, projectListError: null, sendError: null, providersDisabled: false,
     beforeToolCall: null, truncateNextSendResponse: false,
     threads: [
-      { threadId: "existing-1", projectId: "p1", title: "Arreglar checkout", status: "running" },
-      { threadId: "existing-2", projectId: "p1", title: "Revisar estilos", status: "completed" },
-      { threadId: "existing-3", projectId: "p1", title: "Checkout mobile", status: "idle" },
-      { threadId: "scratch-1", projectId: "scratch", title: "Notas sueltas", status: "idle" },
+      { threadId: "existing-1", projectId: "p1", title: "Arreglar checkout", status: "running", settled: false },
+      { threadId: "existing-2", projectId: "p1", title: "Revisar estilos", status: "completed", settled: true },
+      { threadId: "existing-3", projectId: "p1", title: "Checkout mobile", status: "idle", settled: false },
+      { threadId: "existing-4", projectId: "p1", title: "Ajustar el pie de página", status: "completed", settled: false },
+      { threadId: "scratch-1", projectId: "scratch", title: "Notas sueltas", status: "idle", settled: false },
     ],
   };
   let base;
@@ -65,6 +66,7 @@ export async function startMockT3({ label = "Mac simulada" } = {}) {
       mock.threadQueries.push(args);
       if (mock.threadListError) throw new Error(mock.threadListError);
       const threads = mock.threads.filter((t) => (args.allProjects || t.projectId === args.projectId)
+        && (args.settled === undefined || t.settled === args.settled)
         && (!args.titleContains || t.title.toLowerCase().includes(args.titleContains.toLowerCase())));
       const cursor = args.cursor || 0;
       const end = cursor + 2;

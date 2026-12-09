@@ -339,21 +339,22 @@ export class McpClient {
     return this.call("orchestrator_capabilities", args);
   }
 
-  threads({ projectId, search, cursor = 0 } = {}) {
+  threads({ projectId, search, settled, cursor = 0 } = {}) {
     return this.call("t3_thread_list", {
       limit: 100,
       cursor,
       includeSubagents: false,
       ...(projectId ? { projectId } : { allProjects: true }),
       ...(search ? { titleContains: search } : {}),
+      ...(settled !== undefined ? { settled } : {}),
     });
   }
 
-  sendToThread({ threadId, message, attachments, clientRequestId }) {
+  sendToThread({ threadId, message, attachments, mode, clientRequestId }) {
     if (attachments.length) {
       return this.call("t3_thread_send_attachments", { threadId, message, attachments });
     }
-    return this.call("t3_thread_send", { threadId, message, clientRequestId });
+    return this.call("t3_thread_send", { threadId, message, mode, clientRequestId });
   }
 
   /** Sube un Blob y devuelve el descriptor para crear un hilo o enviar adjuntos. */
