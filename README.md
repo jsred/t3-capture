@@ -13,7 +13,9 @@ Extensión para **Zen y Firefox** (142 o posterior) y **Chrome** (120 o posterio
 
 Antes de crear el hilo elegís el **dispositivo** (la máquina con T3), el **proyecto** (o Scratch), si va en la carpeta del proyecto o en un **worktree** nuevo, el **modelo** con su **reasoning effort** (y otras opciones como fast mode o service tier), los **permisos** y si arranca en **modo plan**. Recuerda tus últimas elecciones. También podés sumar **instrucciones del sistema** default o por proyecto.
 
-Para continuar una conversación, elegí **Destino → Enviar a → Hilo existente**. Seleccioná el dispositivo y el proyecto, buscá el hilo por título y apretá **Enviar al hilo**. Podés cargar más resultados o elegir *Todos los proyectos (incluye Scratch)*. La captura y el contexto se agregan como un mensaje; se mantienen el modelo, los permisos y el workspace del hilo, y no se vuelven a agregar las instrucciones del sistema del compositor. Este envío requiere una conexión directa con la máquina del hilo: si aparece “vía …”, conectala por separado desde Ajustes.
+Para continuar una conversación, elegí **Destino → Enviar a → Hilo existente**. Seleccioná el dispositivo y el proyecto, buscá el hilo por título y apretá **Enviar al hilo**. El filtro **Estado del hilo** muestra **No settled** por defecto y también permite ver **Settled** o **Todos**. Podés cargar más resultados o elegir *Todos los proyectos (incluye Scratch)*.
+
+Para enviar solo texto y contexto, desmarcá las imágenes y elegí **En cola** para abrir un turno nuevo o **Steer** para agregar el mensaje al turno en curso. Con imágenes, T3 elige cómo entregar el mensaje. El envío usa el modelo, los permisos, el workspace y las instrucciones que ya tiene el hilo. Si el dispositivo aparece “vía …”, conectalo directamente desde Ajustes.
 
 ## Cómo habla con T3
 
