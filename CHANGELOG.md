@@ -1,5 +1,12 @@
 # Cambios
 
+## [0.3.1] - 2026-12-09
+
+### Agregado
+
+- Filtrá los hilos existentes por **No settled**, **Settled** o **Todos**. El selector muestra **No settled** por defecto.
+- Elegí **En cola** o **Steer** al enviar un mensaje sin imágenes a un hilo existente. Con imágenes, T3 decide la entrega automáticamente.
+
 ## [0.3.0] - 2026-11-25
 
 ### Agregado
@@ -28,5 +35,6 @@ En Firefox, la actualización declara el uso de credenciales para conectar los s
 - Un error al guardar preferencias después de un envío exitoso ya no permite reenviar la misma captura por accidente.
 - Cambiar entre hilo nuevo y existente conserva los errores de conexión y mantiene deshabilitados los destinos sin cargar.
 
+[0.3.1]: https://github.com/jsred/t3-capture/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/jsred/t3-capture/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/jsred/t3-capture/compare/v0.2.1...v0.2.2
