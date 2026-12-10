@@ -31,6 +31,16 @@
         </details>
       </section>
 
+      <section id="more-captures" class="stack">
+        <div id="extra-captures" class="stack"></div>
+        <div class="capture-tools row wrap">
+          <label class="field grow">Pestaña para capturar <select id="capture-tab"></select></label>
+          <button type="button" data-capture="element">Agregar elemento</button>
+          <button type="button" data-capture="area">Agregar área</button>
+          <button type="button" data-capture="visible">Agregar vista</button>
+        </div>
+      </section>
+
       <section class="stack">
         <label class="field">
           <span id="message-label">¿Qué querés que haga el agente?</span>
@@ -47,6 +57,15 @@
           <pre id="preview"></pre>
           <p id="preview-note" class="small muted hidden"></p>
         </details>
+        <p id="capture-limit" class="small status error hidden" role="status"></p>
+      </section>
+
+      <section id="queue-drafts" class="stack hidden">
+        <div id="queued-messages" class="stack"></div>
+        <div class="row">
+          <button type="button" id="queue-add">Agregar mensaje a la cola</button>
+          <span id="queue-draft-status" class="small muted" role="status"></span>
+        </div>
       </section>
 
       <section class="card stack">
@@ -106,10 +125,11 @@
             <select id="thread-delivery">
               <option value="queue">En cola</option>
               <option value="steer">Steer (turno en curso)</option>
+              <option value="auto" hidden disabled>Automática</option>
             </select>
           </label>
           <div id="thread-delivery-attachments" class="small muted hidden">
-            Con imágenes, T3 decide cómo entregar el mensaje. Desmarcá las imágenes para elegir entre cola y steer.
+            Con imágenes, la entrega automática puede sumarlas al turno en curso. En cola espera a que el hilo quede libre.
           </div>
         </div>
         <div id="new-fields" class="grid">
@@ -175,6 +195,45 @@
         <button id="done-close">Cerrar</button>
       </div>
     </section>
+
+    <section id="queue-delivery" class="done hidden stack">
+      <h1>Cola de mensajes</h1>
+      <p id="queue-target" class="muted"></p>
+      <p id="queue-progress" role="status"></p>
+      <div class="row wrap center">
+        <a id="queue-link" class="btn primary" target="_blank" rel="noopener">Abrir en T3</a>
+        <button type="button" id="queue-confirm" class="hidden">El mensaje ya está en T3</button>
+        <button type="button" id="queue-retry" class="hidden">Reintentar envío</button>
+        <button type="button" id="queue-cancel" class="hidden">Cancelar pendientes</button>
+        <button type="button" id="queue-close">Cerrar</button>
+      </div>
+    </section>
+
+    <template id="queued-message-template">
+      <article class="card stack">
+        <div class="row queue-message-header">
+          <h2 class="grow"></h2>
+          <button type="button" class="queue-remove">Quitar mensaje</button>
+        </div>
+        <label class="field">Instrucciones <textarea placeholder="¿Qué querés que haga después?"></textarea></label>
+        <div class="extra-captures stack"></div>
+        <div class="row wrap capture-tools">
+          <button type="button" data-capture="element">Agregar elemento</button>
+          <button type="button" data-capture="area">Agregar área</button>
+          <button type="button" data-capture="visible">Agregar vista</button>
+        </div>
+        <div class="row wrap toggles hidden">
+          <label class="check"><input type="checkbox" data-include="includeDom" checked /> DOM del elemento</label>
+          <label class="check"><input type="checkbox" data-include="includeInteractions" checked /> Interacciones</label>
+          <label class="check"><input type="checkbox" data-include="includeConsole" checked /> Consola</label>
+          <label class="check"><input type="checkbox" data-include="includeNetwork" checked /> Red</label>
+        </div>
+        <details>
+          <summary class="small muted">Ver el mensaje que se va a enviar</summary>
+          <pre></pre>
+        </details>
+      </article>
+    </template>
 
     <dialog id="lightbox"><img id="lightbox-img" alt="" /></dialog>
     <script type="module" src="composer.js"></script>

@@ -15,7 +15,11 @@ Antes de crear el hilo elegís el **dispositivo** (la máquina con T3), el **pro
 
 Para continuar una conversación, elegí **Destino → Enviar a → Hilo existente**. Seleccioná el dispositivo y el proyecto, buscá el hilo por título y apretá **Enviar al hilo**. El filtro **Estado del hilo** muestra **No settled** por defecto y también permite ver **Settled** o **Todos**. Podés cargar más resultados o elegir *Todos los proyectos (incluye Scratch)*.
 
-Para enviar solo texto y contexto, desmarcá las imágenes y elegí **En cola** para abrir un turno nuevo o **Steer** para agregar el mensaje al turno en curso. Con imágenes, T3 elige cómo entregar el mensaje. El envío usa el modelo, los permisos, el workspace y las instrucciones que ya tiene el hilo. Si el dispositivo aparece “vía …”, conectalo directamente desde Ajustes.
+Para reunir varias selecciones en un mensaje, usá **Agregar elemento**, **Agregar área** o **Agregar vista** en el compositor. Podés elegir otra pestaña, quitar selecciones y desmarcar imágenes por separado. T3 admite hasta ocho imágenes por mensaje.
+
+En **Hilo existente**, **Agregar mensaje a la cola** permite preparar turnos separados, cada uno con sus propias instrucciones y capturas. **Enviar en cola** entrega los mensajes en el orden en que aparecen. T3 recibe los mensajes de texto en su cola y Capture espera a que el hilo quede libre para entregar los que tienen imágenes. Podés cerrar el compositor y ver el avance, reintentar o cancelar los pendientes desde **Colas de T3** en el popup de la extensión. Mientras el navegador está cerrado, los envíos pendientes se retoman al abrirlo de nuevo.
+
+Para un solo mensaje de texto y contexto, elegí **En cola** para abrir un turno nuevo o **Steer** para agregarlo al turno en curso. Con imágenes, elegí **En cola** para esperar a que el hilo quede libre o **Automática** para que T3 decida cómo entregarlo. El envío usa el modelo, los permisos, el workspace y las instrucciones que ya tiene el hilo. Si el dispositivo aparece “vía …”, conectalo directamente desde Ajustes.
 
 ## Cómo habla con T3
 

@@ -12,8 +12,8 @@ export function extensionVersion() {
   }
 }
 
-export function openComposer(id) {
-  const url = browser.runtime.getURL(`composer/composer.html?id=${encodeURIComponent(id)}`);
+export function openComposer(id, { queue = false } = {}) {
+  const url = browser.runtime.getURL(`composer/composer.html?${queue ? "queue" : "id"}=${encodeURIComponent(id)}`);
   return browser.windows.create({ url, type: "popup", width: 720, height: 920 });
 }
 

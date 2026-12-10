@@ -1,6 +1,6 @@
 # Política de privacidad de T3 Capture
 
-_Última actualización: 25 de noviembre de 2026_
+_Última actualización: 10 de diciembre de 2026_
 
 T3 Capture es una extensión de código abierto (MIT) para Zen, Firefox y Chrome
 que envía capturas y contexto de la página a hilos de T3 Code o a tickets de Trello y Notion. Esta política describe qué datos usa y adónde van.
@@ -9,7 +9,7 @@ que envía capturas y contexto de la página a hilos de T3 Code o a tickets de T
 
 - La extensión **no tiene servidores propios** y el autor **no recibe ningún
   dato**. No hay analíticas, telemetría ni publicidad.
-- Los datos de una captura solo salen del navegador cuando tocás **Crear hilo**, **Enviar al hilo**, **Crear ticket** o reintentás un adjunto. Se envían al servicio que elegiste.
+- Los datos de una captura solo salen del navegador cuando autorizás el envío con **Crear hilo**, **Enviar al hilo**, **Enviar en cola**, **Crear ticket** o un reintento. Se envían al servicio que elegiste.
 
 ## Qué datos se usan
 
@@ -38,12 +38,12 @@ red).
 
 ## Adónde van los datos
 
-Al tocar **Crear hilo** o **Enviar al hilo**, el mensaje y las capturas se envían al servidor de
+Al tocar **Crear hilo**, **Enviar al hilo** o **Enviar en cola**, el mensaje y las capturas se envían al servidor de
 T3 Code que elegiste, con el token que obtuviste al emparejar la extensión.
 T3 Code crea el hilo o agrega el mensaje al hilo existente que elegiste y
 se lo pasa a su agente y modelo (por ejemplo Claude o Codex). La lista de
 hilos se consulta únicamente al elegir un hilo existente y se muestra en
-el compositor; no se guarda en el almacenamiento local. A partir de ahí rigen las políticas de T3 Code y del
+el compositor. Cuando enviás en cola, Capture guarda la referencia al hilo elegido y consulta su estado para entregar las imágenes entre turnos. A partir de ahí rigen las políticas de T3 Code y del
 proveedor del modelo.
 
 Al tocar **Crear ticket**, el título, la descripción, el contexto y las imágenes seleccionadas se envían directamente a la API de Trello o Notion. Trello guarda una tarjeta en la lista que elegiste. Notion guarda una página en la base de datos que elegiste. Al configurar las integraciones y elegir el destino, la extensión usa tus credenciales para comprobar la conexión y consultar tableros, listas o bases de datos. Los tickets quedan sujetos a los permisos del destino que elegiste y a las políticas de cada servicio. [Privacidad de Atlassian](https://www.atlassian.com/legal/privacy-policy) · [Privacidad de Notion](https://www.notion.com/privacy)
@@ -57,6 +57,7 @@ En el almacenamiento local de la extensión (`storage.local` e IndexedDB):
 - tus preferencias (último proyecto, modelo y opciones);
 - las instrucciones del sistema default y por proyecto;
 - las capturas pendientes. Se borran al confirmar el envío. Si una tarjeta de Trello tiene adjuntos pendientes, se guardan la captura y la referencia a la tarjeta para poder reintentar. Al iniciar el navegador, se borran las capturas pendientes de más de 24 horas.
+- los mensajes en cola para T3, con sus capturas, el hilo de destino y el avance. El contenido se borra al confirmar cada entrega o al cancelar lo pendiente. Al iniciar el navegador, se borran los registros de colas terminadas hace más de 24 horas.
 
 Esos datos no se sincronizan ni se comparten. Se borran al desinstalar la
 extensión. Podés quitar un dispositivo o desconectar Trello o Notion desde los ajustes para borrar sus credenciales locales. Podés revocar los tokens desde el servicio que los emitió.
@@ -70,6 +71,7 @@ extensión. Podés quitar un dispositivo o desconectar Trello o Notion desde los
   pantalla y la URL y el título de la página.
 - **Menús contextuales**: para iniciar capturas con el click derecho.
 - **Almacenamiento**: para lo descrito en la sección anterior.
+- **Alarmas**: para comprobar el estado del hilo y retomar los envíos en cola aunque cierres el compositor.
 - **Notificaciones**: para avisar si una captura falla.
 - **Identidad**: para el flujo de aprobación de T3 (OAuth) al emparejar.
 - **webRequest** (Firefox) y **declarativeNetRequest** (Chrome): para quitar

@@ -1,6 +1,6 @@
 import "../lib/browser-shim.js";
 import { McpClient, T3ToolError } from "../lib/t3client.js";
-import { deleteCapture, getCapture, putCapture } from "../lib/db.js";
+import { createQueue, deleteCapture, deleteCaptures, getCapture, getQueue, putCapture } from "../lib/db.js";
 import {
   getPrefs,
   getServers,
@@ -12,11 +12,14 @@ import {
   saveProjectSystemPrompt,
   updatePrefs,
 } from "../lib/store.js";
-import { autoTitle, buildPrompt, buildTicketDescription, summarize } from "../lib/format.js";
+import { autoTitle, buildCaptureMessage, buildTicketDescription, summarize } from "../lib/format.js";
 import { NotionClient, prepareTrelloDescription, TICKET_LABELS, TrelloClient } from "../lib/tickets.js";
+import { ensureQueueAlarm } from "../lib/queue.js";
 
 const $ = (id) => document.getElementById(id);
 const MODE_LABEL = { element: "Elemento", area: "Área", visible: "Captura visible" };
+const MAX_ATTACHMENTS = 8;
+const CAPTURE_OPTIONS = { "inc-dom": "includeDom", "inc-interactions": "includeInteractions", "inc-console": "includeConsole", "inc-network": "includeNetwork" };
 const OPTION_LABEL = { effort: "Reasoning effort", reasoningEffort: "Reasoning effort", fastMode: "Fast mode", serviceTier: "Service tier" };
 const RUNTIME_LABEL = {
   "approval-required": "Pedir aprobación",
@@ -33,6 +36,13 @@ const THREAD_STATUS_LABEL = {
 
 const state = {
   capture: null,
+  extraCaptures: [],
+  drafts: [],
+  picking: false,
+  queueId: new URLSearchParams(location.search).get("queue"),
+  queueRenderSeq: 0,
+  textDelivery: "queue",
+  imageDelivery: "auto",
   settings: null,
   prefs: {},
   servers: [],
@@ -104,11 +114,17 @@ function canCreateTicket() {
 }
 
 function syncSubmit() {
+  if (state.picking) {
+    $("submit").disabled = true;
+    return;
+  }
   if (ticketDestination()) {
     $("submit").disabled = state.sending || !canCreateTicket();
     return;
   }
-  $("submit").disabled = state.sending || !state.deviceReady || (existingDestination()
+  const tooMany = countShots(allMainCaptures()) > MAX_ATTACHMENTS;
+  const invalidDrafts = state.drafts.some(({ root, captures }) => (!root.querySelector("textarea").value.trim() && !captures.length) || countShots(captures) > MAX_ATTACHMENTS);
+  $("submit").disabled = state.sending || tooMany || invalidDrafts || !state.deviceReady || (existingDestination()
     ? !!currentDevice()?.environmentId || state.threadsLoading || !currentThread()
     : !findModel($("model").value));
 }
@@ -123,7 +139,6 @@ async function loadCapture() {
   }
   state.capture = capture;
   if (capture.trelloDelivery) return;
-  capture.shots = (capture.shots ?? []).map((s) => ({ ...s, url: URL.createObjectURL(s.blob) }));
 
   $("page-title").textContent = capture.page?.title || "(sin título)";
   $("page-url").textContent = capture.page?.url || "";
@@ -134,7 +149,28 @@ async function loadCapture() {
   }
   document.title = `T3 Capture · ${capture.page?.title || "Captura"}`;
 
-  for (const shot of capture.shots) {
+  renderShots(capture, $("shots"), syncDrafts);
+
+  const el = capture.element;
+  if (el) {
+    $("element-card").classList.remove("hidden");
+    $("el-descriptor").textContent = el.selector;
+    $("el-size").textContent = el.rect ? `${el.rect.width}×${el.rect.height}` : "";
+    const meta = [];
+    const comps = el.framework?.react?.components || el.framework?.vue?.components;
+    if (comps?.length) meta.push(`Componentes: ${comps.slice(0, 4).map((c) => `<${c}>`).join(" ← ")}`);
+    if (el.framework?.react?.source) meta.push(`Fuente: ${el.framework.react.source}`);
+    if (el.role) meta.push(`rol ${el.role}`);
+    if (el.accessibleName) meta.push(`“${el.accessibleName.slice(0, 80)}”`);
+    $("el-meta").textContent = meta.join(" · ");
+    $("el-html").textContent = el.outerHTML;
+  }
+  renderMainContext();
+}
+
+function renderShots(capture, gallery, onChange) {
+  for (const shot of capture.shots ?? []) {
+    shot.url ??= URL.createObjectURL(shot.blob);
     const card = document.createElement("div");
     card.className = `shot${shot.include ? "" : " off"}`;
     const img = document.createElement("img");
@@ -152,43 +188,34 @@ async function loadCapture() {
     box.addEventListener("change", () => {
       shot.include = box.checked;
       card.classList.toggle("off", !box.checked);
-      syncThreadDelivery();
-      renderPreview();
+      onChange();
     });
     label.append(box, ` ${shot.label}`);
     card.append(img, label);
-    $("shots").append(card);
+    gallery.append(card);
   }
+}
 
-  const el = capture.element;
-  if (el) {
-    $("element-card").classList.remove("hidden");
-    $("el-descriptor").textContent = el.selector;
-    $("el-size").textContent = el.rect ? `${el.rect.width}×${el.rect.height}` : "";
-    const meta = [];
-    const comps = el.framework?.react?.components || el.framework?.vue?.components;
-    if (comps?.length) meta.push(`Componentes: ${comps.slice(0, 4).map((c) => `<${c}>`).join(" ← ")}`);
-    if (el.framework?.react?.source) meta.push(`Fuente: ${el.framework.react.source}`);
-    if (el.role) meta.push(`rol ${el.role}`);
-    if (el.accessibleName) meta.push(`“${el.accessibleName.slice(0, 80)}”`);
-    $("el-meta").textContent = meta.join(" · ");
-    $("el-html").textContent = el.outerHTML;
-  } else {
-    $("inc-dom").closest("label").classList.add("hidden");
+function renderMainContext() {
+  const captures = ticketDestination() ? [state.capture] : allMainCaptures();
+  const totals = { interactions: 0, console: 0, consoleErrors: 0, network: 0, failedRequests: 0 };
+  for (const capture of captures) {
+    const summary = summarize(capture);
+    for (const field of Object.keys(totals)) totals[field] += summary[field];
   }
-
-  const s = summarize(capture);
+  const s = totals;
   $("lbl-interactions").textContent = `Interacciones (${s.interactions})`;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   $("lbl-console").textContent = `Consola (${s.console}${s.consoleErrors ? `, ${plural(s.consoleErrors, "error", "errores")}` : ""})`;
   $("lbl-network").textContent = `Red (${s.network}${s.failedRequests ? `, ${plural(s.failedRequests, "fallida", "fallidas")}` : ""})`;
-  if (!s.interactions) $("inc-interactions").closest("label").classList.add("hidden");
-  if (!s.console) $("inc-console").closest("label").classList.add("hidden");
-  if (!s.network) $("inc-network").closest("label").classList.add("hidden");
+  $("inc-dom").closest("label").classList.toggle("hidden", !captures.some((capture) => capture.element));
+  for (const field of ["interactions", "console", "network"]) $(`inc-${field}`).closest("label").classList.toggle("hidden", !s[field]);
 }
 
 // ---------- mensaje ----------
-const includedShots = () => state.capture.shots.filter((s) => s.include);
+const allMainCaptures = () => [state.capture, ...state.extraCaptures];
+const includedShots = (capture = state.capture) => (capture?.shots ?? []).filter((s) => s.include);
+const countShots = (captures) => captures.reduce((count, capture) => count + includedShots(capture).length, 0);
 
 function shotFileName(shot, index) {
   const ext = shot.blob.type === "image/jpeg" ? "jpg" : "png";
@@ -199,10 +226,7 @@ function messageOptions() {
   const st = state.settings;
   return {
     userText: $("user-text").value,
-    includeDom: $("inc-dom").checked,
-    includeInteractions: $("inc-interactions").checked,
-    includeConsole: $("inc-console").checked,
-    includeNetwork: $("inc-network").checked,
+    ...Object.fromEntries(Object.entries(CAPTURE_OPTIONS).map(([id, option]) => [option, $(id).checked])),
     screenshotNames: includedShots().map((s, i) => `${shotFileName(s, i)} (${s.label})`),
     maxEvents: st.maxEventsInPrompt,
     maxConsole: st.maxConsoleInPrompt,
@@ -210,11 +234,28 @@ function messageOptions() {
   };
 }
 
-function currentPrompt() {
-  return buildPrompt(state.capture, {
-    ...messageOptions(),
-    systemPrompt: existingDestination() ? "" : $("system-prompt").value,
+function composeMessage(captures, options) {
+  const files = [];
+  const contexts = captures.map((capture) => {
+    const screenshotNames = includedShots(capture).map((shot) => {
+      const name = shotFileName(shot, files.length);
+      files.push({ name, blob: shot.blob });
+      return `${name} (${shot.label})`;
+    });
+    return { capture, options: { ...options, screenshotNames } };
   });
+  return { message: buildCaptureMessage(contexts, options), files };
+}
+
+function mainMessage() {
+  const systemPrompt = existingDestination() ? "" : $("system-prompt").value;
+  return composeMessage(allMainCaptures(), { ...messageOptions(), systemPrompt });
+}
+
+function draftMessage({ root, captures }) {
+  const options = messageOptions();
+  for (const input of root.querySelectorAll("[data-include]")) options[input.dataset.include] = input.checked;
+  return composeMessage(captures, { ...options, userText: root.querySelector("textarea").value });
 }
 
 function renderPreview() {
@@ -230,11 +271,128 @@ function renderPreview() {
       if (trello.attachment) note = `Trello tiene un límite de longitud. El contenido completo se adjuntará como ${trello.attachment.name}.`;
     }
   } else {
-    message = currentPrompt();
+    message = mainMessage().message;
   }
   $("preview").textContent = message;
   $("preview-note").textContent = note;
   $("preview-note").classList.toggle("hidden", !note);
+}
+
+// ---------- agregar capturas y mensajes ----------
+async function loadCaptureTabs() {
+  const select = $("capture-tab");
+  const preferred = select.value || String(state.capture?.sourceTabId);
+  const tabs = (await browser.tabs.query({})).filter((tab) => tab.id === state.capture?.sourceTabId || /^(https?|file):/.test(tab.url || ""));
+  if (select.matches(":focus") && select.options.length) return;
+  select.replaceChildren(...tabs.map((tab) => new Option(tab.title || tab.url, tab.id)));
+  if (tabs.some((tab) => String(tab.id) === preferred)) select.value = preferred;
+  if (!tabs.length) select.append(new Option("Sin pestañas disponibles", ""));
+  select.disabled = !tabs.length || state.picking;
+  for (const button of document.querySelectorAll("[data-capture]")) button.disabled = select.disabled;
+}
+
+function revokeShots(capture) {
+  for (const shot of capture?.shots ?? []) if (shot.url) URL.revokeObjectURL(shot.url);
+}
+
+function renderExtraCapture(capture, captures, container) {
+  const card = document.createElement("article");
+  card.className = "card stack extra-capture";
+  const row = document.createElement("div");
+  row.className = "row";
+  const title = document.createElement("div");
+  title.className = "grow";
+  title.textContent = `${MODE_LABEL[capture.mode]} · ${capture.element?.selector || capture.page?.title || capture.page?.url || "Captura"}`;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "Quitar captura";
+  remove.addEventListener("click", () => {
+    captures.splice(captures.indexOf(capture), 1);
+    revokeShots(capture);
+    deleteCapture(capture.id).catch(console.error);
+    card.remove();
+    syncDrafts();
+  });
+  row.append(title, remove);
+  const gallery = document.createElement("div");
+  gallery.className = "shots";
+  renderShots(capture, gallery, syncDrafts);
+  card.append(row, gallery);
+  container.append(card);
+}
+
+async function addCapture(event) {
+  const button = event.target.closest("[data-capture]");
+  if (!button || state.picking || state.sending || !$("capture-tab").value) return;
+  const draft = state.drafts.find(({ root }) => root.contains(button));
+  const captures = draft?.captures || state.extraCaptures;
+  const container = draft?.root.querySelector(".extra-captures") || $("extra-captures");
+  state.picking = true;
+  $("app").inert = true;
+  syncSubmit();
+  setStatus(button.dataset.capture === "visible" ? "Tomando captura…" : "Completá la selección en la pestaña.");
+  try {
+    const result = await browser.runtime.sendMessage({ type: "t3capture:capture-more", tabId: Number($("capture-tab").value), mode: button.dataset.capture });
+    if (result?.error) throw new Error(result.error);
+    if (result?.id) {
+      const capture = await getCapture(result.id);
+      if (!capture) throw new Error("No se encontró la captura.");
+      captures.push(capture);
+      renderExtraCapture(capture, captures, container);
+    }
+    setStatus(...state.t3Status);
+  } catch (error) {
+    setStatus(error.message, "error");
+  } finally {
+    state.picking = false;
+    $("app").inert = false;
+    syncDrafts();
+    button.focus();
+  }
+}
+
+function addDraft() {
+  const root = document.importNode($("queued-message-template").content.firstElementChild, true);
+  const draft = { root, captures: [] };
+  for (const button of root.querySelectorAll("[data-capture]")) button.disabled = !$("capture-tab").value;
+  root.querySelector(".queue-remove").addEventListener("click", () => {
+    state.drafts.splice(state.drafts.indexOf(draft), 1);
+    draft.captures.forEach(revokeShots);
+    deleteCaptures(draft.captures.map(({ id }) => id)).catch(console.error);
+    root.remove();
+    syncDrafts();
+    $("queue-add").focus();
+  });
+  root.addEventListener("input", syncDrafts);
+  root.querySelector("details").addEventListener("toggle", () => renderDraftPreview(draft));
+  state.drafts.push(draft);
+  $("queued-messages").append(root);
+  syncDrafts();
+  root.querySelector("textarea").focus();
+}
+
+function renderDraftPreview(draft) {
+  if (draft.root.querySelector("details").open) draft.root.querySelector("pre").textContent = draftMessage(draft).message;
+}
+
+function syncDrafts() {
+  const tooMany = !ticketDestination() && countShots(allMainCaptures()) > MAX_ATTACHMENTS;
+  $("capture-limit").textContent = tooMany ? `T3 admite hasta ${MAX_ATTACHMENTS} imágenes por mensaje. Desmarcá o quitá las que sobren.` : "";
+  $("capture-limit").classList.toggle("hidden", !tooMany);
+  let problem = "";
+  for (const [index, draft] of state.drafts.entries()) {
+    draft.root.querySelector("h2").textContent = `Mensaje ${index + 2}`;
+    draft.root.querySelector(".toggles").classList.toggle("hidden", !draft.captures.length);
+    if (!problem && countShots(draft.captures) > MAX_ATTACHMENTS) problem = `Mensaje ${index + 2} supera el límite de ${MAX_ATTACHMENTS} imágenes.`;
+    if (!problem && !draft.captures.length && !draft.root.querySelector("textarea").value.trim()) problem = `Completá el mensaje ${index + 2}.`;
+    renderDraftPreview(draft);
+  }
+  $("queue-draft-status").textContent = problem || (state.drafts.length ? `Se enviarán ${state.drafts.length + 1} mensajes al hilo elegido.` : "");
+  $("destination").disabled = !!state.drafts.length;
+  renderMainContext();
+  syncThreadDelivery();
+  syncSubmit();
+  renderPreview();
 }
 
 // ---------- dispositivos ----------
@@ -344,9 +502,24 @@ function resetThreads() {
 }
 
 function syncThreadDelivery() {
-  const hasImages = includedShots().length > 0;
-  $("thread-delivery-field").classList.toggle("hidden", hasImages);
-  $("thread-delivery-attachments").classList.toggle("hidden", !hasImages);
+  const hasImages = countShots(allMainCaptures()) > 0;
+  const batch = state.drafts.length > 0;
+  $("thread-delivery-field").classList.toggle("hidden", batch);
+  $("thread-delivery-attachments").classList.toggle("hidden", batch || !hasImages);
+  const select = $("thread-delivery");
+  for (const option of select.options) {
+    option.hidden = option.disabled = option.value === (hasImages ? "steer" : "auto");
+  }
+  select.value = hasImages ? state.imageDelivery : state.textDelivery;
+  renderSubmitAction();
+}
+
+function renderSubmitAction() {
+  const queued = state.drafts.length || (countShots(allMainCaptures()) && $("thread-delivery").value === "queue");
+  const action = ticketDestination() ? "Crear ticket" : existingDestination() ? (queued ? "Enviar en cola" : "Enviar al hilo") : "Crear hilo";
+  const shortcut = document.createElement("kbd");
+  shortcut.textContent = "⌘↵";
+  $("submit").replaceChildren(`${action} `, shortcut);
 }
 
 function syncDestination() {
@@ -355,6 +528,8 @@ function syncDestination() {
   const newThread = !existing && !provider;
   $("t3-fields").classList.toggle("hidden", !!provider);
   $("ticket-fields").classList.toggle("hidden", !provider);
+  $("more-captures").classList.toggle("hidden", !!provider);
+  $("queue-drafts").classList.toggle("hidden", !existing);
   $("trello-fields").classList.toggle("hidden", provider !== "trello");
   $("notion-fields").classList.toggle("hidden", provider !== "notion");
   $("existing-fields").classList.toggle("hidden", !existing);
@@ -363,11 +538,8 @@ function syncDestination() {
   $("message-label").textContent = provider ? "Descripción del ticket" : "¿Qué querés que haga el agente?";
   $("user-text").placeholder = provider ? "Ej: el botón de compra no responde en mobile…" : "Ej: este botón no responde en mobile, arreglalo…";
   $("preview-label").textContent = provider ? "Ver el contenido del ticket" : "Ver el mensaje que se va a enviar";
-  const action = provider ? "Crear ticket" : existing ? "Enviar al hilo" : "Crear hilo";
-  $("submit").replaceChildren(`${action} `);
-  const shortcut = document.createElement("kbd");
-  shortcut.textContent = "⌘↵";
-  $("submit").append(shortcut);
+  renderSubmitAction();
+  renderMainContext();
   renderPreview();
   if (provider) {
     resetThreads();
@@ -684,18 +856,20 @@ async function submitCapture() {
   const worktree = !scratch && $("workspace").value === "worktree";
   const baseRef = $("baseref").value.trim() || "main";
   const options = selectedOptions();
-  const message = currentPrompt();
+  const { message, files } = mainMessage();
+  if (existing && (state.drafts.length || files.length && $("thread-delivery").value === "queue")) {
+    return submitQueue(device, thread, projectId, { message, files });
+  }
 
   state.sending = true;
   $("app").inert = true;
   syncSubmit();
   try {
     const client = clientFor(device.serverId);
-    const shots = includedShots();
     const attachments = [];
-    for (const [i, shot] of shots.entries()) {
-      setStatus(`Subiendo captura ${i + 1} de ${shots.length}…`);
-      attachments.push(await client.uploadAttachment(shot.blob, shotFileName(shot, i)));
+    for (const [i, { blob, name }] of files.entries()) {
+      setStatus(`Subiendo captura ${i + 1} de ${files.length}…`);
+      attachments.push(await client.uploadAttachment(blob, name));
     }
     setStatus(existing ? "Enviando al hilo…" : "Creando el hilo…");
     state.requestId ??= `t3capture-${crypto.randomUUID()}`;
@@ -731,7 +905,7 @@ async function submitCapture() {
         optionsByModel: { ...state.prefs.optionsByModel, [key]: Object.fromEntries(options.map((o) => [o.id, o.value])) },
       } : {}),
     }).catch(console.error);
-    await deleteCapture(state.capture.id).catch(() => {});
+    await deleteCaptures(allMainCaptures().map(({ id }) => id)).catch(console.error);
     showDone({
       title: existing ? "Captura enviada" : "Hilo creado",
       detail: existing ? `${thread.title} · ${device.label}` : `${projectLabel()} · ${device.label} · ${found.model.label || found.model.id}`,
@@ -747,6 +921,74 @@ async function submitCapture() {
     state.sending = false;
     $("app").inert = false;
     syncSubmit();
+  }
+}
+
+async function submitQueue(device, thread, projectId, first) {
+  state.sending = true;
+  $("app").inert = true;
+  syncSubmit();
+  setStatus("Guardando la cola…");
+  const messages = [first, ...state.drafts.map(draftMessage)].map((draft) => ({ ...draft, requestId: `t3capture-${crypto.randomUUID()}` }));
+  const id = state.capture.id;
+  const captureIds = [...allMainCaptures(), ...state.drafts.flatMap((draft) => draft.captures)].map((capture) => capture.id);
+  try {
+    await ensureQueueAlarm();
+    await createQueue({
+      id, serverId: device.serverId, threadId: thread.threadId, detail: `${thread.title} · ${device.label}`, link: thread.link,
+      messages, total: messages.length, sent: 0, status: "ready", createdAt: Date.now(), updatedAt: Date.now(),
+    }, captureIds);
+  } catch (error) {
+    setStatus(error.message, "error");
+    state.sending = false;
+    $("app").inert = false;
+    syncSubmit();
+    return;
+  }
+  state.queueId = id;
+  history.replaceState(null, "", `?queue=${encodeURIComponent(id)}`);
+  browser.runtime.sendMessage({ type: "t3capture:queue-start" }).catch(console.error);
+  updatePrefs({ deviceKey: device.key, projectByDevice: { ...state.prefs.projectByDevice, [device.key]: projectId } }).catch(console.error);
+  await renderQueueDelivery();
+}
+
+async function renderQueueDelivery() {
+  const seq = ++state.queueRenderSeq;
+  const queue = await getQueue(state.queueId);
+  if (seq !== state.queueRenderSeq) return;
+  $("app").classList.add("hidden");
+  document.querySelector("footer").classList.add("hidden");
+  $("queue-delivery").classList.remove("hidden");
+  if (!queue) {
+    $("queue-progress").textContent = "La cola ya no está disponible.";
+    $("queue-link").classList.add("hidden");
+    return;
+  }
+  $("queue-target").textContent = queue.detail;
+  $("queue-link").classList.toggle("hidden", !queue.link);
+  if (queue.link) $("queue-link").href = queue.link;
+  const message = {
+    ready: "Guardada. Los pendientes se enviarán aunque cierres esta ventana.",
+    waiting: "Esperando a que el hilo quede libre para enviar el próximo mensaje con imágenes.",
+    sending: "Enviando el siguiente mensaje…",
+    done: "T3 recibió todos los mensajes en orden.",
+    error: queue.error,
+    uncertain: "No se pudo confirmar el envío. Revisá el hilo antes de elegir cómo continuar.",
+    cancelled: "Cancelaste los mensajes pendientes.",
+  }[queue.status];
+  $("queue-progress").textContent = `${queue.sent} de ${queue.total} entregados a T3. ${message}`;
+  $("queue-confirm").classList.toggle("hidden", queue.status !== "uncertain");
+  $("queue-retry").classList.toggle("hidden", !["error", "uncertain"].includes(queue.status));
+  $("queue-cancel").classList.toggle("hidden", !queue.messages.length || queue.status === "sending");
+}
+
+async function actOnQueue(action) {
+  try {
+    const result = await browser.runtime.sendMessage({ type: "t3capture:queue-action", id: state.queueId, action });
+    if (result?.error) throw new Error(result.error);
+    await renderQueueDelivery();
+  } catch (error) {
+    $("queue-progress").textContent = error.message;
   }
 }
 
@@ -935,6 +1177,9 @@ $("thread-search").addEventListener("input", () => {
 $("thread-settled").addEventListener("change", () => loadThreads());
 $("thread-delivery").addEventListener("change", () => {
   state.requestId = null;
+  if (countShots(allMainCaptures())) state.imageDelivery = $("thread-delivery").value;
+  else state.textDelivery = $("thread-delivery").value;
+  renderSubmitAction();
 });
 $("threads-refresh").addEventListener("click", () => loadThreads());
 $("threads-more").addEventListener("click", () => loadThreads(true));
@@ -959,6 +1204,16 @@ $("system-prompt").addEventListener("input", () => {
 $("sp-save-project").addEventListener("click", () => saveSystemPrompt("project"));
 $("sp-save-default").addEventListener("click", () => saveSystemPrompt("default"));
 $("sp-manage").addEventListener("click", openSettings);
+$("more-captures").addEventListener("click", addCapture);
+$("queued-messages").addEventListener("click", addCapture);
+$("queue-add").addEventListener("click", addDraft);
+$("queue-confirm").addEventListener("click", () => actOnQueue("confirm"));
+$("queue-retry").addEventListener("click", () => actOnQueue("retry"));
+$("queue-cancel").addEventListener("click", () => actOnQueue("cancel"));
+$("queue-close").addEventListener("click", () => window.close());
+browser.runtime.onMessage.addListener((message) => {
+  if (message?.type === "t3capture:queue-updated" && message.id === state.queueId) renderQueueDelivery().catch(console.error);
+});
 $("submit").addEventListener("click", submitCapture);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !$("submit").disabled) {
@@ -967,20 +1222,28 @@ document.addEventListener("keydown", (e) => {
   }
 });
 $("lightbox").addEventListener("click", () => $("lightbox").close());
-window.addEventListener("pagehide", () => state.capture?.shots?.forEach((s) => {
-  if (s.url) URL.revokeObjectURL(s.url);
-}));
+window.addEventListener("focus", () => {
+  if (state.capture && !state.picking) loadCaptureTabs().catch(console.error);
+});
+window.addEventListener("pagehide", () => {
+  allMainCaptures().forEach(revokeShots);
+  for (const draft of state.drafts) draft.captures.forEach(revokeShots);
+});
 
 // ---------- inicio ----------
-state.settings = await getSettings();
-state.prefs = await getPrefs();
-state.systemPrompts = await getSystemPrompts();
-syncSystemPrompt();
-await loadCapture();
-if (state.capture.trelloDelivery) {
-  showTrelloDelivery(state.capture.trelloDelivery);
+if (state.queueId) {
+  await renderQueueDelivery();
 } else {
-  $("destination").disabled = false;
-  $("user-text").focus();
-  await loadDevices();
+  state.settings = await getSettings();
+  state.prefs = await getPrefs();
+  state.systemPrompts = await getSystemPrompts();
+  syncSystemPrompt();
+  await loadCapture();
+  if (state.capture.trelloDelivery) {
+    showTrelloDelivery(state.capture.trelloDelivery);
+  } else {
+    $("destination").disabled = false;
+    $("user-text").focus();
+    await Promise.all([loadDevices(), loadCaptureTabs()]);
+  }
 }

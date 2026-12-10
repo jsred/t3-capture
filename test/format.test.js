@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoTitle, buildPrompt, buildTicketDescription, summarize } from "../extension/lib/format.js";
+import { autoTitle, buildCaptureMessage, buildPrompt, buildTicketDescription, summarize } from "../extension/lib/format.js";
 import { resolveSystemPrompt } from "../extension/lib/store.js";
 
 const now = 1_800_000_000_000;
@@ -34,6 +34,17 @@ test("las secciones se pueden desactivar", () => {
   const p = buildPrompt(capture, { includeInteractions: false, includeConsole: false, includeNetwork: false });
   assert.doesNotMatch(p, /Interacciones|Consola|### Red/);
   assert.match(p, /Sin instrucciones adicionales/);
+});
+
+test("conserva la referencia de cada selección al truncar un mensaje con varias capturas", () => {
+  const manyLogs = Array.from({ length: 110 }, () => ({ t: now, level: "log", message: "x".repeat(1200) }));
+  const message = buildCaptureMessage([
+    { capture: { ...capture, console: manyLogs }, options: { maxConsole: 110, screenshotNames: ["primera.png"] } },
+    { capture: { ...capture, mode: "area" }, options: { screenshotNames: ["segunda.png"] } },
+  ], { userText: "Revisá las dos" });
+  assert.ok(message.length < 120_000);
+  assert.match(message, /^Revisá las dos/);
+  assert.match(message, /Captura 1[\s\S]+primera\.png[\s\S]+Captura 2[\s\S]+segunda\.png/);
 });
 
 test("un ticket sin descripción incluye el contexto elegido y respeta los límites en cero", () => {

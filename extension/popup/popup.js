@@ -1,5 +1,5 @@
 import "../lib/browser-shim.js";
-import { pendingTrelloCaptures } from "../lib/db.js";
+import { listQueues, pendingTrelloCaptures } from "../lib/db.js";
 import { openComposer } from "../lib/platform.js";
 import { getServers, getTicketConnection } from "../lib/store.js";
 
@@ -35,6 +35,20 @@ for (const { id, detail } of pending) {
   document.getElementById("pending-trello-list").append(button);
 }
 document.getElementById("pending-trello").classList.toggle("hidden", !pending.length);
+
+const queues = (await listQueues().catch(() => [])).filter((queue) => queue.status !== "cancelled");
+queues.sort((a, b) => b.createdAt - a.createdAt);
+for (const { id, detail, sent, total } of queues) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = `${detail} (${sent}/${total})`;
+  button.addEventListener("click", async () => {
+    await openComposer(id, { queue: true });
+    window.close();
+  });
+  document.getElementById("t3-queue-list").append(button);
+}
+document.getElementById("t3-queues").classList.toggle("hidden", !queues.length);
 
 const commands = await browser.commands.getAll();
 for (const kbd of document.querySelectorAll("kbd[data-command]")) {

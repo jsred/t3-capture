@@ -1,5 +1,13 @@
 # Cambios
 
+## [0.4.0] - 2026-12-10
+
+### Agregado
+
+- Reuní varios elementos, áreas o vistas, incluso de distintas pestañas, en un solo mensaje de T3.
+- Prepará una cola de mensajes con instrucciones y capturas propias para un hilo existente. Los mensajes con imágenes esperan a que el hilo quede libre.
+- Consultá el avance, reintentá el envío o cancelá los pendientes desde **Colas de T3** después de cerrar el compositor.
+
 ## [0.3.1] - 2026-12-09
 
 ### Agregado
@@ -35,6 +43,7 @@ En Firefox, la actualización declara el uso de credenciales para conectar los s
 - Un error al guardar preferencias después de un envío exitoso ya no permite reenviar la misma captura por accidente.
 - Cambiar entre hilo nuevo y existente conserva los errores de conexión y mantiene deshabilitados los destinos sin cargar.
 
+[0.4.0]: https://github.com/jsred/t3-capture/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/jsred/t3-capture/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/jsred/t3-capture/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/jsred/t3-capture/compare/v0.2.1...v0.2.2

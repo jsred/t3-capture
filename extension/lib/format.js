@@ -2,6 +2,7 @@
 
 const MODE_LABEL = { element: "Elemento seleccionado", area: "Área seleccionada", visible: "Captura visible" };
 const MAX_MESSAGE = 110_000; // T3 acepta hasta 120 000 caracteres
+const TRUNCATED = "\n\n_(contexto truncado por tamaño)_";
 
 const clip = (s, n) => {
   s = String(s ?? "");
@@ -132,12 +133,39 @@ function networkSection(list, ref, max) {
  *                   screenshotNames, maxEvents, maxConsole, maxNetwork }
  */
 export function buildPrompt(capture, options) {
+  return buildCaptureMessage([{ capture, options }], options);
+}
+
+export function buildCaptureMessage(captures, options) {
   const { systemPrompt = "", userText = "" } = options ?? {};
   const out = [];
   // T3 no tiene system prompt al crear un hilo: va al principio del mensaje.
   if (systemPrompt.trim()) out.push("<instrucciones_del_sistema>", systemPrompt.trim(), "</instrucciones_del_sistema>", "");
-  out.push(userText.trim() || "_(Sin instrucciones adicionales: revisá el contexto capturado y proponé qué hacer.)_", "", "---", "", captureContext(capture, options));
-  return limitMessage(out.join("\n"));
+  out.push(userText.trim() || "_(Sin instrucciones adicionales: revisá el contexto capturado y proponé qué hacer.)_");
+  const contexts = captures.map(({ capture, options }, index) => {
+    const heading = captures.length > 1 ? `## Captura ${index + 1} · ${MODE_LABEL[capture.mode] || capture.mode}` : undefined;
+    return captureContext(capture, options, heading);
+  });
+  const separator = "\n\n---\n\n";
+  const instructions = out.join("\n");
+  const budget = MAX_MESSAGE - instructions.length - separator.length * contexts.length;
+  if (contexts.length > 1 && budget > 0 && contexts.reduce((sum, value) => sum + value.length, 0) > budget) {
+    const perCapture = Math.floor(budget / contexts.length);
+    for (const [index, context] of contexts.entries()) {
+      if (perCapture > TRUNCATED.length + 5 && context.length > perCapture) {
+        const slice = context.slice(0, perCapture - TRUNCATED.length - 5);
+        const lastLine = slice.lastIndexOf("\n");
+        const retained = lastLine > 0 ? slice.slice(0, lastLine) : slice;
+        let openFence = "";
+        for (const [, ticks, suffix] of retained.matchAll(/^(`{3,})(.*)$/gm)) {
+          if (!openFence) openFence = ticks;
+          else if (ticks.length >= openFence.length && !suffix.trim()) openFence = "";
+        }
+        contexts[index] = retained + (openFence ? `\n${openFence}` : "") + TRUNCATED;
+      }
+    }
+  }
+  return limitMessage([instructions, ...contexts].join(separator));
 }
 
 export function buildTicketDescription(capture, options = {}) {
@@ -148,10 +176,10 @@ export function buildTicketDescription(capture, options = {}) {
 }
 
 function limitMessage(message) {
-  return message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE)}\n\n_(contexto truncado por tamaño)_` : message;
+  return message.length > MAX_MESSAGE ? message.slice(0, MAX_MESSAGE) + TRUNCATED : message;
 }
 
-function captureContext(capture, options) {
+function captureContext(capture, options, heading = "## Contexto capturado desde el navegador") {
   const {
     includeDom = true,
     includeInteractions = true,
@@ -164,7 +192,7 @@ function captureContext(capture, options) {
   } = options ?? {};
   const ref = capture.capturedAt ?? Date.now();
   const page = capture.page ?? {};
-  const out = ["## Contexto capturado desde el navegador"];
+  const out = [heading];
   out.push(`- **Captura:** ${MODE_LABEL[capture.mode] || capture.mode} · ${new Date(ref).toISOString()}`);
   out.push(`- **URL:** ${page.url}`);
   if (page.title) out.push(`- **Título:** ${page.title}`);

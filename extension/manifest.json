@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "T3 Capture",
   "short_name": "T3 Capture",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "author": "jsred",
   "homepage_url": "https://github.com/jsred/t3-capture",
   "description": "Enviá capturas y contexto del navegador a T3 Code, o creá tickets en Trello y Notion.",
@@ -21,6 +21,7 @@
   },
   "permissions": [
     "activeTab",
+    "alarms",
     "scripting",
     "storage",
     "tabs",

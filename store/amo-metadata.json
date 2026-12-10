@@ -21,8 +21,8 @@
   "version": {
     "license": "MIT",
     "release_notes": {
-      "en-US": "Create a Trello card or a Notion database entry from a browser capture. Connect the service in Settings, then choose which screenshots and context to send. You can resume pending Trello attachments from the popup. Firefox may ask you to accept the use of credentials for connected services when updating.",
-      "es-AR": "Creá una tarjeta de Trello o una página en una base de datos de Notion desde una captura. Conectá el servicio en Ajustes y elegí las imágenes y el contexto que querés enviar. Podés retomar los adjuntos pendientes de Trello desde el popup. Al actualizar, Firefox puede pedir que aceptes el uso de credenciales para conectar los servicios."
+      "en-US": "Combine elements, selected areas, and visible-page captures in one T3 message, even across tabs. Prepare separate messages for an existing thread and send them in order. Follow delivery or cancel pending messages from the extension popup.",
+      "es-AR": "Reuní elementos, áreas y vistas en un solo mensaje de T3, incluso desde distintas pestañas. Prepará mensajes separados para un hilo existente y envialos en orden. Seguí el envío o cancelá los mensajes pendientes desde el popup de la extensión."
     }
   },
   "developer_comments": {

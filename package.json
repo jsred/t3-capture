@@ -1,6 +1,6 @@
 {
   "name": "t3-capture",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "Extensión para Zen, Firefox y Chrome que envía capturas y contexto a T3 Code, Trello y Notion.",
   "license": "MIT",
