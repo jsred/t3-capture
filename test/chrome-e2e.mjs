@@ -214,7 +214,7 @@ assert.equal(await composer2.inputValue("#thread-settled"), "unsettled");
 assert.equal(mock.threadQueries.at(-1).settled, false);
 assert.equal(await composer2.locator("#thread option").count(), 3, "placeholder y primera página");
 assert.equal(await composer2.locator('#thread option[value="existing-2"]').count(), 0);
-assert.equal(await composer2.locator("#thread-delivery").isHidden(), true);
+assert.equal(await composer2.inputValue("#thread-delivery"), "auto");
 assert.match(await composer2.locator("#thread-delivery-attachments").innerText(), /Con imágenes/);
 await composer2.click("#threads-more");
 await composer2.waitForFunction(() => document.getElementById("thread").options.length === 4);
@@ -447,6 +447,88 @@ for (const destination of ["existing", "new"]) {
 await composer6.close();
 mock.projectListError = null;
 console.log("✓ error de carga de dispositivo conservado al cambiar de destino");
+
+// Varias selecciones en un mensaje y una cola mixta que sobrevive al compositor.
+const batchOpened = context.waitForEvent("page", { predicate: (p) => p.url().includes("composer.html") });
+await page.bringToFront();
+await startCapture("visible");
+const batch = await batchOpened;
+await batch.waitForFunction(() => !!document.querySelector("#capture-tab").value);
+await batch.selectOption("#destination", "existing");
+await batch.waitForFunction(() => !document.getElementById("thread").disabled);
+await batch.selectOption("#thread", "existing-1");
+await batch.locator("#more-captures [data-capture=element]").click();
+await page.waitForSelector("t3-capture-overlay", { state: "attached" });
+await page.locator("#email").hover();
+await page.locator("#email").click();
+await batch.waitForSelector("#extra-captures img");
+await batch.locator("#more-captures [data-capture=area]").click();
+await page.waitForSelector("t3-capture-overlay", { state: "attached" });
+await page.mouse.move(35, 40);
+await page.mouse.down();
+await page.mouse.move(190, 115);
+await page.mouse.up();
+await batch.waitForFunction(() => document.querySelectorAll("#extra-captures article").length === 2);
+await batch.fill("#user-text", "Revisá estos tres recortes juntos");
+await batch.click("#preview-details summary");
+await batch.waitForFunction(() => document.getElementById("preview").textContent.includes("Captura 3"));
+const multi = await batch.textContent("#preview");
+assert.match(multi, /Captura 2 · Elemento seleccionado[\s\S]*#email[\s\S]*Captura 3 · Área seleccionada/);
+assert.match(multi, /captura-4-crop.png/);
+await batch.click("#queue-add");
+assert.equal(await batch.locator("#submit").isDisabled(), true, "una entrada vacía no se envía");
+await batch.locator("#queued-messages textarea").fill("Después, revisá la navegación sin imágenes");
+await batch.click("#queue-add");
+await batch.locator("#queued-messages textarea").last().fill("Por último, revisá esta vista");
+await batch.locator("#queued-messages [data-capture=visible]").last().click();
+await batch.waitForSelector("#queued-messages img");
+
+const priorCount = mock.sends.length;
+mock.runState.set("existing-1", "running");
+await batch.click("#submit");
+await batch.waitForFunction(() => document.getElementById("queue-progress").textContent.includes("Esperando"));
+assert.equal(mock.sends.length, priorCount, "un adjunto espera antes de entrar en un turno activo");
+assert.ok(await sw.evaluate(() => chrome.alarms.get("t3-capture-queues")), "el background puede despertar sin el compositor");
+const batchUrl = batch.url();
+await batch.close();
+const advance = () => sw.evaluate(() => globalThis.__t3capture.runQueues());
+
+mock.runState.set("existing-1", "completed");
+mock.beforeToolCall = (name) => {
+  if (name === "t3_thread_send_attachments") mock.runState.set("existing-1", "running");
+};
+await advance();
+const sent = mock.sends.slice(priorCount);
+assert.equal(sent.length, 2, "el segundo adjunto espera mientras T3 procesa el primer turno");
+assert.equal(sent[0].tool, "t3_thread_send_attachments");
+assert.deepEqual(sent[0].attachments.map(({ name }) => name), ["captura-1-full.png", "captura-2-crop.png", "captura-3-full.png", "captura-4-crop.png"]);
+assert.equal(sent[0].message, multi);
+assert.equal(sent[1].message, "Después, revisá la navegación sin imágenes");
+assert.equal(sent[1].mode, "queue");
+
+mock.runState.set("existing-1", "completed");
+mock.beforeToolCall = null;
+mock.truncateNextSendResponse = true;
+await advance();
+await advance();
+assert.equal(mock.sends.length, priorCount + 3, "una respuesta perdida sin clave de idempotencia pausa la cola sin reenvío automático");
+assert.match(mock.sends.at(-1).message, /^Por último, revisá esta vista/);
+assert.equal(mock.sends.at(-1).attachments.length, 1);
+assert.ok(mock.sends.slice(priorCount).every((send) => send.threadId === "existing-1"));
+
+const popup = await context.newPage();
+await popup.goto(extUrl("popup/popup.html"));
+await popup.locator("#t3-queues summary").click();
+const reopened = context.waitForEvent("page", { predicate: (p) => p.url() === batchUrl });
+await popup.locator("#t3-queue-list button").click();
+const delivery = await reopened;
+await delivery.waitForSelector("#queue-confirm:not(.hidden)");
+assert.match(await delivery.textContent("#queue-progress"), /2 de 3 entregados a T3/);
+await delivery.click("#queue-confirm");
+await delivery.waitForFunction(() => document.getElementById("queue-progress").textContent.includes("3 de 3"));
+assert.equal(mock.sends.length, priorCount + 3);
+await delivery.close();
+console.log("✓ capturas agrupadas, cola mixta persistente y recuperación de un acuse perdido sin duplicar mensajes");
 
 await sw.evaluate(() => chrome.storage.local.remove("servers"));
 await testTicketDestinations({ context, extUrl, startCapture, page });

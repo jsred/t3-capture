@@ -27,6 +27,7 @@ export async function startMockT3({ label = "Mac simulada" } = {}) {
     originRejected: 0, mcpCalls: [], uploads: [], launch: null, sends: [], threadQueries: [],
     links: [], threadListError: null, projectListError: null, sendError: null, providersDisabled: false,
     beforeToolCall: null, truncateNextSendResponse: false,
+    runState: new Map(),
     threads: [
       { threadId: "existing-1", projectId: "p1", title: "Arreglar checkout", status: "running", settled: false },
       { threadId: "existing-2", projectId: "p1", title: "Revisar estilos", status: "completed", settled: true },
@@ -74,6 +75,10 @@ export async function startMockT3({ label = "Mac simulada" } = {}) {
         threads: threads.slice(cursor, end).map((t) => ({ ...t, link: `${base}/thread/${t.threadId}` })),
         nextCursor: end < threads.length ? end : null,
       };
+    },
+    t3_thread_read: ({ threadId }) => {
+      const status = mock.runState.get(threadId) ?? "idle";
+      return { thread: { threadId, status, activeRunId: status === "running" ? "active" : null }, recentRuns: [{ status }] };
     },
     t3_thread_send_attachments: (args) => {
       if (mock.sendError) throw new Error(mock.sendError);

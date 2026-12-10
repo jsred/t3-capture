@@ -1,6 +1,7 @@
 import "./lib/browser-shim.js";
 import { putCapture, pruneCaptures } from "./lib/db.js";
 import { openComposer } from "./lib/platform.js";
+import { changeQueue, QUEUE_ALARM, runQueues } from "./lib/queue.js";
 
 // Firefox: página de eventos (background.scripts). Chrome: service worker.
 const IS_SERVICE_WORKER = typeof ServiceWorkerGlobalScope !== "undefined" && self instanceof ServiceWorkerGlobalScope;
@@ -58,6 +59,7 @@ const MAX_IMAGE_SIDE = 4000;
 const MENU_CONTEXTS = ["page", "frame", "selection", "link", "editable", "image", "video", "audio"];
 
 browser.runtime.onInstalled.addListener(async ({ reason }) => {
+  wakeQueues();
   await menus.removeAll();
   menus.create({ id: "t3-element", title: "T3 Capture: capturar este elemento", contexts: MENU_CONTEXTS });
   menus.create({ id: "t3-area", title: "T3 Capture: seleccionar un área…", contexts: MENU_CONTEXTS });
@@ -65,7 +67,18 @@ browser.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === "install") browser.runtime.openOptionsPage();
 });
 
-browser.runtime.onStartup.addListener(() => pruneCaptures().catch(() => {}));
+browser.runtime.onStartup.addListener(() => {
+  pruneCaptures().catch(console.error);
+  wakeQueues();
+});
+browser.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === QUEUE_ALARM) wakeQueues();
+});
+
+function wakeQueues() {
+  const release = keepAlive();
+  runQueues().catch(console.error).finally(release);
+}
 
 menus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
@@ -84,11 +97,27 @@ browser.commands.onCommand.addListener(async (command, commandTab) => {
   if (mode) startCapture(tab, mode);
 });
 
-// ---------- mensajes del popup ----------
-browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+// ---------- mensajes de la extensión ----------
+browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const fromComposer = sender.url?.startsWith(browser.runtime.getURL("composer/"));
   if (message?.type === "t3capture:start") {
     browser.tabs.get(message.tabId).then((tab) => startCapture(tab, message.mode));
     sendResponse({ ok: true });
+  }
+  if (fromComposer && message?.type === "t3capture:capture-more") {
+    captureForComposer(message, sender.tab?.windowId).then((id) => sendResponse({ id }), (error) => sendResponse({ error: error.message }));
+    return true;
+  }
+  if (fromComposer && message?.type === "t3capture:queue-start") {
+    wakeQueues();
+    sendResponse({ ok: true });
+  }
+  if (fromComposer && message?.type === "t3capture:queue-action") {
+    changeQueue(message.id, message.action).then(() => {
+      wakeQueues();
+      sendResponse({ ok: true });
+    }, (error) => sendResponse({ error: error.message }));
+    return true;
   }
   return false;
 });
@@ -133,8 +162,22 @@ function keepAlive() {
   return () => clearInterval(timer);
 }
 
-async function startCapture(tab, mode, { fromContextMenu = false, targetElementId } = {}) {
-  if (busyTabs.has(tab.id)) return;
+async function captureForComposer({ tabId, mode }, composerWindowId) {
+  const tab = await browser.tabs.get(tabId);
+  try {
+    await browser.tabs.update(tab.id, { active: true });
+    await browser.windows.update(tab.windowId, { focused: true });
+    return await startCapture(tab, mode, { forComposer: true });
+  } finally {
+    if (composerWindowId) await browser.windows.update(composerWindowId, { focused: true }).catch(() => {});
+  }
+}
+
+async function startCapture(tab, mode, { fromContextMenu = false, targetElementId, forComposer = false } = {}) {
+  if (busyTabs.has(tab.id)) {
+    if (forComposer) throw new Error("Ya hay una selección en curso en esa pestaña.");
+    return;
+  }
   busyTabs.add(tab.id);
   const release = keepAlive();
   try {
@@ -148,15 +191,16 @@ async function startCapture(tab, mode, { fromContextMenu = false, targetElementI
       // Páginas donde no se puede inyectar (p. ej. visores internos): solo imagen.
       data = { mode, page: { url: tab.url, title: tab.title }, interactions: [], console: [], network: [], capturedAt: Date.now() };
     } else {
-      notify("No se puede seleccionar en esta página (página interna del navegador o protegida).");
-      return;
+      throw new Error("No se puede seleccionar en esta página (página interna del navegador o protegida).");
     }
 
     const shots = await takeScreenshots(tab, data);
     const id = crypto.randomUUID();
-    await putCapture({ id, createdAt: Date.now(), favIconUrl: tab.favIconUrl || null, ...data, shots });
-    await openComposer(id);
+    await putCapture({ id, createdAt: Date.now(), favIconUrl: tab.favIconUrl || null, ...data, shots, sourceTabId: tab.id });
+    if (!forComposer) await openComposer(id);
+    return id;
   } catch (error) {
+    if (forComposer) throw error;
     console.error("[t3-capture]", error);
     notify(`No se pudo capturar: ${error.message || error}`);
   } finally {
@@ -166,13 +210,17 @@ async function startCapture(tab, mode, { fromContextMenu = false, targetElementI
 }
 
 // Para los tests end-to-end (test/chrome-e2e.mjs).
-globalThis.__t3capture = { startCapture };
+globalThis.__t3capture = { startCapture, runQueues };
 
 async function takeScreenshots(tab, data) {
   let dataUrl;
   for (let attempt = 0; !dataUrl; attempt++) {
     try {
+      const [active] = await browser.tabs.query({ active: true, windowId: tab.windowId });
+      if (active?.id !== tab.id) throw new Error("La pestaña de origen dejó de estar activa.");
       dataUrl = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+      const [after] = await browser.tabs.query({ active: true, windowId: tab.windowId });
+      if (after?.id !== tab.id) throw new Error("La pestaña de origen cambió durante la captura.");
     } catch (error) {
       // Chrome permite 2 capturas por segundo (MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND).
       if (attempt < 3 && /MAX_CAPTURE|quota/i.test(error?.message || "")) {

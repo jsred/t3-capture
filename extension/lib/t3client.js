@@ -357,6 +357,10 @@ export class McpClient {
     return this.call("t3_thread_send", { threadId, message, mode, clientRequestId });
   }
 
+  threadRunState(threadId) {
+    return this.call("t3_thread_read", { threadId, limit: 1, runLimit: 1, maxCharsPerItem: 1 });
+  }
+
   /** Sube un Blob y devuelve el descriptor para crear un hilo o enviar adjuntos. */
   async uploadAttachment(blob, name) {
     const mimeType = blob.type || "application/octet-stream";

@@ -12,6 +12,12 @@ main { padding: 16px; gap: 14px; max-width: 760px; margin: 0 auto; }
 
 .el-descriptor { font-size: 12.5px; word-break: break-all; }
 .toggles { gap: 6px 16px; }
+.capture-tools { align-items: end; }
+.capture-tools .field { min-width: min(100%, 180px); }
+.capture-tools select { width: 100%; text-overflow: ellipsis; }
+.extra-capture .grow { min-width: 0; overflow-wrap: anywhere; }
+.extra-capture .shots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.queue-message-header h2 { margin: 0; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-items: end; }
 .grid .span2 { grid-column: span 2; }
@@ -27,6 +33,7 @@ footer kbd { background: transparent; border-color: color-mix(in srgb, var(--acc
 .done { position: fixed; inset: 0; background: var(--bg); align-items: center; justify-content: center; text-align: center; padding: 30px; }
 .done .big { font-size: 46px; color: var(--ok); line-height: 1; }
 .done .center { justify-content: center; }
+#queue-progress { max-width: 55ch; }
 
 dialog#lightbox { padding: 0; border: none; background: transparent; max-width: 96vw; max-height: 96vh; }
 dialog#lightbox::backdrop { background: rgba(0,0,0,.75); }

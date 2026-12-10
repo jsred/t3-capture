@@ -248,6 +248,46 @@ try {
   console.log("✓ hilo existente: captura y contexto enviados al hilo elegido sin crear otro");
   await closeExtensionWindow("composer/");
 
+  await wd("POST", `${S}/window`, { handle: pageHandle });
+  await startCapture("visible");
+  await waitInExtension("composer/", (_win, doc) => !doc.getElementById("submit").disabled && !!doc.getElementById("capture-tab").value, "compositor listo para agregar una captura");
+  await inExtension("composer/", (win, doc) => {
+    const destination = doc.getElementById("destination");
+    destination.value = "existing";
+    destination.dispatchEvent(new win.Event("change", { bubbles: true }));
+    doc.querySelector("#more-captures [data-capture=visible]").click();
+  });
+  await waitInExtension("composer/", (_win, doc) => !!doc.querySelector("#extra-captures img") && !doc.getElementById("thread").disabled, "captura agregada al mismo compositor");
+  const prepared = await inExtension("composer/", (win, doc) => {
+    const thread = doc.getElementById("thread");
+    thread.value = "existing-1";
+    thread.dispatchEvent(new win.Event("change", { bubbles: true }));
+    doc.getElementById("queue-add").click();
+    const text = doc.querySelector("#queued-messages textarea");
+    text.value = "Después, revisá los eventos";
+    text.dispatchEvent(new win.Event("input", win.JSON.parse('{"bubbles":true}')));
+    const submit = doc.getElementById("submit");
+    if (submit.disabled) return doc.getElementById("queue-draft-status").textContent || doc.getElementById("status").textContent || "botón deshabilitado";
+    submit.click();
+    return "listo";
+  });
+  assert.equal(prepared, "listo");
+  const progress = await waitInExtension("composer/", (_win, doc) => {
+    const status = doc.getElementById("status");
+    const progress = doc.getElementById("queue-progress").textContent;
+    if (!status.closest("footer").classList.contains("hidden") && status.classList.contains("error")) return status.textContent;
+    return progress.includes("2 de 2") || !doc.getElementById("queue-retry").classList.contains("hidden") ? progress : "";
+  }, "cola entregada desde el background");
+  assert.match(progress, /2 de 2/, `MCP ${mock.mcpCalls.slice(-12).join(", ")} | Origin rechazado ${mock.originRejected}`);
+  assert.equal(mock.originRejected, 0, "el background también quita el Origin al usar MCP");
+  assert.equal(mock.sends.length, 3);
+  assert.equal(mock.sends[1].attachments.length, 2);
+  assert.match(mock.sends[1].message, /Captura 1[\s\S]*Captura 2/);
+  assert.equal(mock.sends[2].message, "Después, revisá los eventos");
+  assert.equal(mock.sends[2].mode, "queue");
+  await closeExtensionWindow("composer/");
+  console.log("✓ Firefox reúne dos capturas y entrega la cola desde el background");
+
   // Los hosts de los proveedores no son configurables en la extensión.
   // El mock reemplaza fetch en el compositor temporal, no en el .xpi.
   await inExtension("options/", async (win) => {
