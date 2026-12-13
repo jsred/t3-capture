@@ -27,6 +27,7 @@ T3 Capture te permite reportar un bug del navegador en un hilo de T3 Code, una t
 • El hilo recibe las capturas, el selector, el HTML, los componentes de React o Vue con su archivo, y los últimos errores de consola, requests, navegación e interacciones. Las contraseñas y tarjetas siempre se ocultan.
 • Antes de crear el hilo elegís dispositivo, proyecto, workspace, modelo, reasoning effort y permisos.
 • Continuá un hilo existente: elegí dispositivo y proyecto, buscá por título y enviá la captura con su contexto. Conserva el modelo, los permisos y el workspace del hilo. Requiere conexión directa a su dispositivo.
+• Dejá Focused Work abierto en otra pantalla para enviar mensajes y capturas al mismo hilo. Revisá cada mensaje, pausá la cola y reordená los pendientes antes de enviarlos.
 • Instrucciones del sistema opcionales, una default y una por proyecto, que van al principio de cada hilo nuevo.
 • Creá un ticket en una lista de Trello o una base de datos de Notion con las imágenes y el contexto que elijas. Conectá el servicio desde Ajustes.
 
@@ -61,6 +62,7 @@ Enviar capturas y contexto técnico de la página que el usuario está viendo (D
 | Permiso | Justificación |
 | --- | --- |
 | `activeTab` | Capturar la pestaña activa cuando el usuario inicia una captura desde el botón, un atajo o el menú contextual. |
+| `alarms` | Comprobar si el hilo de T3 está libre y retomar los envíos pendientes aunque se cierre el compositor. |
 | `scripting` | Inyectar el selector de elementos en pestañas que ya estaban abiertas antes de instalar la extensión. |
 | `storage` | Guardar las conexiones de T3, Trello y Notion, las preferencias y las instrucciones del sistema. |
 | `tabs` | Leer la URL y el título de la pestaña capturada y usar `captureVisibleTab` para la captura de pantalla. |

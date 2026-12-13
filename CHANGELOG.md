@@ -1,5 +1,13 @@
 # Cambios
 
+## [0.5.0] - 2026-12-13
+
+### Agregado
+
+- Abrí **Focused Work** en una ventana independiente y elegí un hilo nuevo o existente. Enviá mensajes y capturas al mismo hilo sin volver a elegir el destino.
+- Sumá capturas al borrador desde el navegador. Alterná entre **Escribir** y **Vista previa** para revisar el mensaje completo y usá **Abrir en T3** para consultar el hilo sin cerrar el editor.
+- Pausá la cola y ordená los mensajes pendientes arrastrándolos o con las flechas. Al volver al mismo hilo, se conservan el orden y la pausa.
+
 ## [0.4.0] - 2026-12-10
 
 ### Agregado
@@ -43,6 +51,7 @@ En Firefox, la actualización declara el uso de credenciales para conectar los s
 - Un error al guardar preferencias después de un envío exitoso ya no permite reenviar la misma captura por accidente.
 - Cambiar entre hilo nuevo y existente conserva los errores de conexión y mantiene deshabilitados los destinos sin cargar.
 
+[0.5.0]: https://github.com/jsred/t3-capture/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jsred/t3-capture/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/jsred/t3-capture/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/jsred/t3-capture/compare/v0.2.2...v0.3.0
