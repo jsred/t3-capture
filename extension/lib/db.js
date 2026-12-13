@@ -54,7 +54,17 @@ export function deleteCaptures(ids) {
 
 export const getQueue = (id) => tx("readonly", (s) => promisify(s.get(id)), QUEUES);
 export const listQueues = () => tx("readonly", (s) => promisify(s.getAll()), QUEUES);
-export const putQueue = (queue) => tx("readwrite", (s) => promisify(s.put(queue)), QUEUES);
+
+// Mientras el background espera a T3, Focused Work puede sumar mensajes.
+// Cada cambio parte de la última versión leída en la misma transacción.
+export function updateQueue(id, change, captureIds = []) {
+  return tx("readwrite", async (queues, transaction) => {
+    const queue = change(await promisify(queues.get(id)));
+    queues.put(queue);
+    for (const captureId of captureIds) transaction.objectStore(STORE).delete(captureId);
+    return queue;
+  }, QUEUES, captureIds.length ? [STORE] : []);
+}
 
 export function createQueue(queue, captureIds) {
   return tx("readwrite", (queues, transaction) => {

@@ -21,6 +21,18 @@ En **Hilo existente**, **Agregar mensaje a la cola** permite preparar turnos sep
 
 Para un solo mensaje de texto y contexto, elegí **En cola** para abrir un turno nuevo o **Steer** para agregarlo al turno en curso. Con imágenes, elegí **En cola** para esperar a que el hilo quede libre o **Automática** para que T3 decida cómo entregarlo. El envío usa el modelo, los permisos, el workspace y las instrucciones que ya tiene el hilo. Si el dispositivo aparece “vía …”, conectalo directamente desde Ajustes.
 
+## Focused Work
+
+Para trabajar con el navegador en un monitor y la extensión en otro, abrí **T3 Capture → Focused Work** y mové la ventana al segundo monitor.
+
+1. Elegí un **Hilo existente** o configurá un **Nuevo hilo**. Usá una conexión directa al dispositivo. **Crear hilo e iniciar** crea el hilo vacío y reserva las instrucciones del sistema para el primer mensaje.
+2. En **Escribir**, redactá un mensaje, agregá capturas o combiná ambas cosas. Las capturas que hagas con los atajos, el menú contextual o el popup se suman al borrador de esa ventana. En **Vista previa** podés revisar el mensaje completo y ver cómo cambia al elegir qué imágenes y contexto incluir.
+3. Tocá **Enviar en cola** o usá **⌘ Enter** / **Ctrl Enter**. El editor queda listo para el siguiente mensaje al mismo hilo. Mientras el hilo esté ocupado, los mensajes de texto y las capturas esperan en la extensión.
+
+En **Orden de envío**, arrastrá los mensajes pendientes o usá **↑** y **↓**. Para elegir el orden antes de que salga el primero, tocá **Pausar cola**, agregá los mensajes y tocá **Reanudar cola** cuando estén en el orden que querés. El mensaje que se está enviando o necesita confirmación queda fijo. En un hilo nuevo, las instrucciones del sistema acompañan al primer mensaje que se envíe.
+
+**Abrir en T3** abre el hilo sin cerrar el editor. **Volver a Focused Work** trae la ventana al frente. Para cambiar de hilo, tocá **Salir** e iniciá otra sesión. Al cerrar, los envíos continúan salvo que hayas pausado la cola. Podés volver a elegir el mismo hilo o abrir **Colas de T3** en el popup para administrar los pendientes.
+
 ## Cómo habla con T3
 
 T3 Code expone un servidor MCP estándar en `http://<host>:3773/mcp` con OAuth (PKCE y registro dinámico de clientes). La extensión usa las mismas herramientas que los agentes de T3:

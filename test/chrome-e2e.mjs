@@ -17,6 +17,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { startMockT3 } from "./mock-t3.mjs";
 import { testTicketDestinations } from "./ticket-destinations.mjs";
+import { testFocusedWork } from "./focused-work.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const liveIndex = process.argv.indexOf("--live");
@@ -529,6 +530,8 @@ await delivery.waitForFunction(() => document.getElementById("queue-progress").t
 assert.equal(mock.sends.length, priorCount + 3);
 await delivery.close();
 console.log("✓ capturas agrupadas, cola mixta persistente y recuperación de un acuse perdido sin duplicar mensajes");
+
+await testFocusedWork({ context, extUrl, mock, page, startCapture, advance });
 
 await sw.evaluate(() => chrome.storage.local.remove("servers"));
 await testTicketDestinations({ context, extUrl, startCapture, page });

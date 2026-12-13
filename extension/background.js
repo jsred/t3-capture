@@ -1,6 +1,6 @@
 import "./lib/browser-shim.js";
 import { putCapture, pruneCaptures } from "./lib/db.js";
-import { openComposer } from "./lib/platform.js";
+import { focusedWorkTab, openComposer } from "./lib/platform.js";
 import { changeQueue, QUEUE_ALARM, runQueues } from "./lib/queue.js";
 
 // Firefox: página de eventos (background.scripts). Chrome: service worker.
@@ -113,7 +113,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ ok: true });
   }
   if (fromComposer && message?.type === "t3capture:queue-action") {
-    changeQueue(message.id, message.action).then(() => {
+    changeQueue(message.id, message.action, message).then(() => {
       wakeQueues();
       sendResponse({ ok: true });
     }, (error) => sendResponse({ error: error.message }));
@@ -197,7 +197,14 @@ async function startCapture(tab, mode, { fromContextMenu = false, targetElementI
     const shots = await takeScreenshots(tab, data);
     const id = crypto.randomUUID();
     await putCapture({ id, createdAt: Date.now(), favIconUrl: tab.favIconUrl || null, ...data, shots, sourceTabId: tab.id });
-    if (!forComposer) await openComposer(id);
+    if (!forComposer) {
+      const target = await focusedWorkTab();
+      const accepted = target && await browser.runtime.sendMessage({
+        type: "t3capture:focused-capture", id, windowId: target.windowId,
+      }).catch(() => false);
+      if (accepted) await browser.windows.update(target.windowId, { focused: true }).catch(() => {});
+      else await openComposer(id);
+    }
     return id;
   } catch (error) {
     if (forComposer) throw error;

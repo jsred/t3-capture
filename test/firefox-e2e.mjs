@@ -288,6 +288,57 @@ try {
   await closeExtensionWindow("composer/");
   console.log("✓ Firefox reúne dos capturas y entrega la cola desde el background");
 
+  await inExtension("options/", async (win) => {
+    const url = win.browser.runtime.getURL("popup/popup.html");
+    await win.browser.tabs.create(win.JSON.parse(JSON.stringify({ url })));
+  });
+  await waitInExtension("popup/", (win, doc) => win.browser && doc.readyState === "complete", "popup");
+  await inExtension("popup/", (_win, doc) => doc.getElementById("focused-work").click());
+  await waitInExtension("composer/", (_win, doc) => !doc.getElementById("thread").disabled, "hilos en Focused Work");
+  await inExtension("composer/", (win, doc) => {
+    const thread = doc.getElementById("thread");
+    thread.value = "existing-1";
+    thread.dispatchEvent(new win.Event("change"));
+    doc.getElementById("submit").click();
+  });
+  await waitInExtension("composer/", (_win, doc) => doc.body.classList.contains("focus-active"), "Focused Work iniciado");
+  await inExtension("composer/", (_win, doc) => doc.getElementById("queue-pause").click());
+  await wd("POST", `${S}/window`, { handle: pageHandle });
+  await startCapture("visible");
+  await waitInExtension("composer/", (_win, doc) => !!doc.querySelector("#extra-captures img"), "captura en Focused Work");
+  const previewState = await inExtension("composer/", (_win, doc) => {
+    doc.getElementById("preview-tab").click();
+    return {
+      threadButton: doc.getElementById("focus-link").tagName,
+      selected: doc.getElementById("preview-tab").getAttribute("aria-selected"),
+      image: doc.getElementById("preview").textContent.includes("captura-1-full.png"),
+      count: doc.getElementById("message-images").textContent,
+    };
+  });
+  assert.deepEqual(previewState, { threadButton: "BUTTON", selected: "true", image: true, count: "1 imagen adjunta" });
+  await inExtension("composer/", (_win, doc) => doc.getElementById("submit").click());
+  await waitInExtension("composer/", (_win, doc) => doc.getElementById("queue-progress").textContent.includes("0 de 1"), "primer mensaje en pausa");
+  assert.equal(await inExtension("composer/", (_win, doc) => doc.getElementById("write-tab").getAttribute("aria-selected")), "true");
+  await inExtension("composer/", (win, doc) => {
+    const text = doc.getElementById("user-text");
+    text.value = "Primero el texto";
+    text.dispatchEvent(new win.Event("input"));
+    doc.getElementById("submit").click();
+  });
+  await waitInExtension("composer/", (_win, doc) => doc.getElementById("queue-progress").textContent.includes("0 de 2"), "segundo mensaje en pausa");
+  assert.equal(mock.sends.length, 3);
+  await inExtension("composer/", (_win, doc) => doc.querySelector("#queue-items li:last-child .move-up").click());
+  await waitInExtension("composer/", (_win, doc) => doc.querySelector("#queue-items .queue-summary").textContent === "Primero el texto", "orden actualizado");
+  await inExtension("composer/", (_win, doc) => doc.getElementById("queue-pause").click());
+  await waitInExtension("composer/", (_win, doc) => doc.getElementById("queue-progress").textContent.includes("2 de 2"), "segundo envío");
+  assert.equal(mock.sends.length, 5);
+  assert.equal(mock.sends[3].message, "Primero el texto");
+  assert.equal(mock.sends[3].mode, "queue");
+  assert.equal(mock.sends[4].attachments.length, 1);
+  assert.ok(mock.sends.slice(3).every((send) => send.threadId === "existing-1"));
+  await closeExtensionWindow("composer/");
+  console.log("✓ Firefox permite pausar, ordenar y reanudar capturas y texto en Focused Work");
+
   // Los hosts de los proveedores no son configurables en la extensión.
   // El mock reemplaza fetch en el compositor temporal, no en el .xpi.
   await inExtension("options/", async (win) => {

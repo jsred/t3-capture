@@ -1,6 +1,6 @@
 # Política de privacidad de T3 Capture
 
-_Última actualización: 10 de diciembre de 2026_
+_Última actualización: 13 de diciembre de 2026_
 
 T3 Capture es una extensión de código abierto (MIT) para Zen, Firefox y Chrome
 que envía capturas y contexto de la página a hilos de T3 Code o a tickets de Trello y Notion. Esta política describe qué datos usa y adónde van.
@@ -9,7 +9,7 @@ que envía capturas y contexto de la página a hilos de T3 Code o a tickets de T
 
 - La extensión **no tiene servidores propios** y el autor **no recibe ningún
   dato**. No hay analíticas, telemetría ni publicidad.
-- Los datos de una captura solo salen del navegador cuando autorizás el envío con **Crear hilo**, **Enviar al hilo**, **Enviar en cola**, **Crear ticket** o un reintento. Se envían al servicio que elegiste.
+- Los datos de una captura solo salen del navegador cuando autorizás el envío al servicio que elegiste. Si pausás la cola, los mensajes que agregues quedan en el navegador hasta que la reanudes o los canceles.
 
 ## Qué datos se usan
 
@@ -45,6 +45,8 @@ se lo pasa a su agente y modelo (por ejemplo Claude o Codex). La lista de
 hilos se consulta únicamente al elegir un hilo existente y se muestra en
 el compositor. Cuando enviás en cola, Capture guarda la referencia al hilo elegido y consulta su estado para entregar las imágenes entre turnos. A partir de ahí rigen las políticas de T3 Code y del
 proveedor del modelo.
+
+En **Focused Work**, **Crear hilo e iniciar** crea un hilo vacío en T3. Las capturas que hagas se agregan al borrador local. Al enviar, la extensión guarda los mensajes, el orden y el estado de la cola en el navegador. Consulta si el hilo está libre antes de entregar cada mensaje. **Agregar a la cola** guarda el mensaje mientras la cola está en pausa. **Reanudar cola** autoriza la entrega de los pendientes en el orden elegido, incluso si cerrás la ventana de Focused Work.
 
 Al tocar **Crear ticket**, el título, la descripción, el contexto y las imágenes seleccionadas se envían directamente a la API de Trello o Notion. Trello guarda una tarjeta en la lista que elegiste. Notion guarda una página en la base de datos que elegiste. Al configurar las integraciones y elegir el destino, la extensión usa tus credenciales para comprobar la conexión y consultar tableros, listas o bases de datos. Los tickets quedan sujetos a los permisos del destino que elegiste y a las políticas de cada servicio. [Privacidad de Atlassian](https://www.atlassian.com/legal/privacy-policy) · [Privacidad de Notion](https://www.notion.com/privacy)
 

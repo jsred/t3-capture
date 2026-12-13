@@ -17,6 +17,19 @@ export function openComposer(id, { queue = false } = {}) {
   return browser.windows.create({ url, type: "popup", width: 720, height: 920 });
 }
 
+// La propia ventana identifica la sesión, incluso si Chrome reinicia el worker.
+export async function focusedWorkTab() {
+  const prefix = browser.runtime.getURL("composer/composer.html?focused=");
+  return (await browser.tabs.query({})).find((tab) => (tab.pendingUrl || tab.url)?.startsWith(prefix));
+}
+
+export async function openFocusedWork(sourceTabId) {
+  const tab = await focusedWorkTab();
+  if (tab) return browser.windows.update(tab.windowId, { focused: true });
+  const url = browser.runtime.getURL(`composer/composer.html?focused=${sourceTabId}`);
+  return browser.windows.create({ url, type: "popup", width: 720, height: 920 });
+}
+
 // Abre la pantalla del navegador donde se cambian los atajos de la extensión.
 export async function openShortcutSettings() {
   if (IS_FIREFOX) {

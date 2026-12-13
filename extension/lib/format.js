@@ -136,18 +136,20 @@ export function buildPrompt(capture, options) {
   return buildCaptureMessage([{ capture, options }], options);
 }
 
+// T3 no tiene system prompt al crear un hilo: va al principio del primer mensaje.
+export function withSystemPrompt(message, systemPrompt = "") {
+  if (!systemPrompt.trim()) return message;
+  return limitMessage(`<instrucciones_del_sistema>\n${systemPrompt.trim()}\n</instrucciones_del_sistema>\n\n${message}`);
+}
+
 export function buildCaptureMessage(captures, options) {
   const { systemPrompt = "", userText = "" } = options ?? {};
-  const out = [];
-  // T3 no tiene system prompt al crear un hilo: va al principio del mensaje.
-  if (systemPrompt.trim()) out.push("<instrucciones_del_sistema>", systemPrompt.trim(), "</instrucciones_del_sistema>", "");
-  out.push(userText.trim() || "_(Sin instrucciones adicionales: revisá el contexto capturado y proponé qué hacer.)_");
+  const instructions = withSystemPrompt(userText.trim() || "_(Sin instrucciones adicionales: revisá el contexto capturado y proponé qué hacer.)_", systemPrompt);
   const contexts = captures.map(({ capture, options }, index) => {
     const heading = captures.length > 1 ? `## Captura ${index + 1} · ${MODE_LABEL[capture.mode] || capture.mode}` : undefined;
     return captureContext(capture, options, heading);
   });
   const separator = "\n\n---\n\n";
-  const instructions = out.join("\n");
   const budget = MAX_MESSAGE - instructions.length - separator.length * contexts.length;
   if (contexts.length > 1 && budget > 0 && contexts.reduce((sum, value) => sum + value.length, 0) > budget) {
     const perCapture = Math.floor(budget / contexts.length);

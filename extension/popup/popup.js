@@ -1,9 +1,17 @@
 import "../lib/browser-shim.js";
 import { listQueues, pendingTrelloCaptures } from "../lib/db.js";
-import { openComposer } from "../lib/platform.js";
+import { focusedWorkTab, openComposer, openFocusedWork } from "../lib/platform.js";
 import { getServers, getTicketConnection } from "../lib/store.js";
 
 const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+
+document.getElementById("focused-work").addEventListener("click", async () => {
+  await openFocusedWork(tab.id);
+  window.close();
+});
+focusedWorkTab().then((active) => {
+  if (active) document.getElementById("focus-label").textContent = "Volver a Focused Work";
+});
 
 for (const button of document.querySelectorAll("[data-mode]")) {
   button.addEventListener("click", async () => {
@@ -38,10 +46,10 @@ document.getElementById("pending-trello").classList.toggle("hidden", !pending.le
 
 const queues = (await listQueues().catch(() => [])).filter((queue) => queue.status !== "cancelled");
 queues.sort((a, b) => b.createdAt - a.createdAt);
-for (const { id, detail, sent, total } of queues) {
+for (const { id, detail, sent, total, paused } of queues) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = `${detail} (${sent}/${total})`;
+  button.textContent = `${detail} (${sent}/${total})${paused && sent < total ? " · En pausa" : ""}`;
   button.addEventListener("click", async () => {
     await openComposer(id, { queue: true });
     window.close();

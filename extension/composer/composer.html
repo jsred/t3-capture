@@ -8,6 +8,22 @@
   </head>
   <body>
     <main id="app" class="stack">
+      <header id="focus-header" class="stack hidden">
+        <div class="row wrap">
+          <img src="../icons/icon.svg" width="22" height="22" alt="" />
+          <h1 class="grow">Focused Work</h1>
+          <button id="focus-link" class="hidden" type="button">
+            <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-10 10m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg>
+            Abrir en T3
+          </button>
+          <button id="focus-exit" type="button">Salir</button>
+        </div>
+        <div id="focus-target" class="hidden">
+          <strong id="focus-title"></strong>
+          <div id="focus-device" class="small muted"></div>
+        </div>
+        <div id="focus-hint" class="muted"></div>
+      </header>
       <header class="row page">
         <img id="favicon" width="16" height="16" alt="" class="hidden" />
         <div class="grow">
@@ -41,11 +57,28 @@
         </div>
       </section>
 
-      <section class="stack">
-        <label class="field">
-          <span id="message-label">¿Qué querés que haga el agente?</span>
-          <textarea id="user-text" placeholder="Ej: este botón no responde en mobile, arreglalo…" autofocus></textarea>
-        </label>
+      <section id="message-section" class="stack">
+        <div id="message-toolbar" class="row wrap hidden">
+          <div id="message-tabs" role="tablist" aria-label="Mensaje">
+            <button id="write-tab" type="button" role="tab" aria-selected="true" aria-controls="write-panel">
+              <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5 4 4M4 20l4.5-1L21 6.5l-4-4L4.5 15z"/></svg>
+              Escribir
+            </button>
+            <button id="preview-tab" type="button" role="tab" aria-selected="false" aria-controls="preview" tabindex="-1">
+              <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              Vista previa
+            </button>
+          </div>
+          <span id="message-images" class="small muted"></span>
+        </div>
+        <div id="message-panels">
+          <div id="write-panel">
+            <label class="field">
+              <span id="message-label">¿Qué querés que haga el agente?</span>
+              <textarea id="user-text" placeholder="Ej: este botón no responde en mobile, arreglalo…" autofocus></textarea>
+            </label>
+          </div>
+        </div>
         <div class="row wrap toggles">
           <label class="check"><input type="checkbox" id="inc-dom" checked /> DOM del elemento</label>
           <label class="check"><input type="checkbox" id="inc-interactions" checked /> <span id="lbl-interactions">Interacciones</span></label>
@@ -68,7 +101,7 @@
         </div>
       </section>
 
-      <section class="card stack">
+      <section id="destination-section" class="card stack">
         <h2>Destino</h2>
         <div class="stack">
           <label class="field">Enviar a
@@ -199,6 +232,13 @@
     <section id="queue-delivery" class="done hidden stack">
       <h1>Cola de mensajes</h1>
       <p id="queue-target" class="muted"></p>
+      <div id="queue-order" class="stack hidden">
+        <div class="row">
+          <h2 class="grow">Orden de envío</h2>
+          <button type="button" id="queue-pause">Pausar cola</button>
+        </div>
+        <ol id="queue-items" aria-label="Mensajes pendientes"></ol>
+      </div>
       <p id="queue-progress" role="status"></p>
       <div class="row wrap center">
         <a id="queue-link" class="btn primary" target="_blank" rel="noopener">Abrir en T3</a>
@@ -208,6 +248,17 @@
         <button type="button" id="queue-close">Cerrar</button>
       </div>
     </section>
+
+    <template id="queue-item-template">
+      <li>
+        <span class="queue-grip muted" aria-hidden="true">⠿</span>
+        <span class="queue-index muted"></span>
+        <span class="queue-summary grow"></span>
+        <span class="queue-images small muted"></span>
+        <button type="button" class="move-up" title="Subir mensaje">↑</button>
+        <button type="button" class="move-down" title="Bajar mensaje">↓</button>
+      </li>
+    </template>
 
     <template id="queued-message-template">
       <article class="card stack">

@@ -61,7 +61,7 @@ export async function startMockT3({ label = "Mac simulada" } = {}) {
     },
     t3_thread_launch: (args) => {
       mock.launch = args;
-      return { threadId: "t1", link: `${base}/thread/t1`, status: "preparing" };
+      return { threadId: "t1", link: `${base}/thread/t1`, status: args.message ? "preparing" : null };
     },
     t3_thread_list: (args) => {
       mock.threadQueries.push(args);
