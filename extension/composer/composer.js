@@ -1,4 +1,5 @@
 import "../lib/browser-shim.js";
+import "../lib/select.js";
 import { McpClient, T3ToolError } from "../lib/t3client.js";
 import { createQueue, deleteCapture, deleteCaptures, getCapture, getQueue, listQueues, putCapture } from "../lib/db.js";
 import {
@@ -297,7 +298,7 @@ async function loadCaptureTabs() {
   const select = $("capture-tab");
   const preferred = select.value || params.get("focused") || String(state.capture?.sourceTabId);
   const tabs = (await browser.tabs.query({})).filter((tab) => tab.id === state.capture?.sourceTabId || /^(https?|file):/.test(tab.url || ""));
-  if (select.matches(":focus") && select.options.length) return;
+  if (select.matches(":focus, [data-open]") && select.options.length) return;
   select.replaceChildren(...tabs.map((tab) => new Option(tab.title || tab.url, tab.id)));
   if (tabs.some((tab) => String(tab.id) === preferred)) select.value = preferred;
   if (!tabs.length) select.append(new Option("Sin pestañas disponibles", ""));
@@ -488,7 +489,7 @@ async function loadDeviceData() {
 function renderProjects() {
   const select = $("project");
   select.innerHTML = "";
-  const sorted = [...state.projects].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  const sorted = [...state.projects].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }));
   for (const p of sorted) {
     const option = new Option(p.title, p.id);
     option.title = p.workspaceRoot;
@@ -498,7 +499,9 @@ function renderProjects() {
     ? new Option("Todos los proyectos (incluye Scratch)", "__all__")
     : new Option("Scratch (carpeta nueva, sin proyecto)", "__scratch__"));
   const remembered = state.prefs.projectByDevice?.[$("device").value];
-  select.value = remembered && [...select.options].some((o) => o.value === remembered) ? remembered : select.options[0].value;
+  // Sin una elección previa, arranca en el proyecto con actividad más reciente.
+  const latest = state.projects.reduce((a, b) => (a && (a.updatedAt || "") >= (b.updatedAt || "") ? a : b), null);
+  select.value = remembered && [...select.options].some((o) => o.value === remembered) ? remembered : latest?.id ?? select.options[0].value;
   select.disabled = !state.deviceReady;
   syncWorkspace();
 }
