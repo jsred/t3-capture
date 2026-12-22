@@ -1,5 +1,12 @@
 # Cambios
 
+## [0.5.1] - 2026-12-22
+
+### Cambiado
+
+- Los desplegables del compositor y de Ajustes abren un menú con el estilo de la extensión, en claro y en oscuro. Se manejan con el mouse o el teclado, y podés escribir las primeras letras para saltar a una opción.
+- Los proyectos del compositor aparecen en orden alfabético. Se sigue recordando el último que usaste.
+
 ## [0.5.0] - 2026-12-13
 
 ### Agregado
@@ -51,6 +58,7 @@ En Firefox, la actualización declara el uso de credenciales para conectar los s
 - Un error al guardar preferencias después de un envío exitoso ya no permite reenviar la misma captura por accidente.
 - Cambiar entre hilo nuevo y existente conserva los errores de conexión y mantiene deshabilitados los destinos sin cargar.
 
+[0.5.1]: https://github.com/jsred/t3-capture/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/jsred/t3-capture/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jsred/t3-capture/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/jsred/t3-capture/compare/v0.3.0...v0.3.1
