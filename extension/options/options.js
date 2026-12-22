@@ -1,4 +1,5 @@
 import "../lib/browser-shim.js";
+import "../lib/select.js";
 import { DEFAULT_ORIGIN, McpClient, normalizeOrigin, pairWithCode, parsePairingInput, signInWithBrowser } from "../lib/t3client.js";
 import {
   getServers,

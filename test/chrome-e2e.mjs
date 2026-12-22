@@ -98,6 +98,7 @@ await settings.locator("#system-prompts").screenshot({ path: path.join(root, "te
 assert.equal(mock.originRejected, 0, "ningún request a /mcp llegó con Origin");
 console.log("✓ ajustes: dispositivo conectado (MCP sin Origin desde la página de la extensión) e instrucciones del sistema");
 await settings.close();
+mock.extraProjects = ["web 10", "Álbum", "Web 2", "blog"].map((title, i) => ({ id: `extra-${i}`, title, workspaceRoot: `/tmp/${i}`, updatedAt: "2026-10-01T00:00:00Z" }));
 
 // ---------- página: eventos y selector ----------
 const page = await context.newPage();
@@ -144,6 +145,12 @@ for (const needle of ['button[data-testid="buy-button"]', "<BuyButton>", "src/Bu
 console.log("✓ contexto: selector, componentes React (puente al mundo de la página), consola, red, navegación, password oculto");
 
 await composer.fill("#user-text", "El botón de compra devuelve 500, arreglalo");
+assert.deepEqual(
+  await composer.locator("#project option").allTextContents(),
+  ["Álbum", "blog", "Tienda", "Web 2", "web 10", "Scratch (carpeta nueva, sin proyecto)"],
+  "proyectos en orden alfabético",
+);
+assert.equal(await composer.inputValue("#project"), "p1", "sin elección previa, arranca en el más reciente");
 await composer.selectOption("#project", "__scratch__");
 assert.equal(await composer.textContent("#sp-source"), "· default");
 assert.equal(await composer.inputValue("#system-prompt"), "Respondé en español.");
@@ -153,8 +160,57 @@ assert.equal(await composer.inputValue("#system-prompt"), "Usá pnpm y corré lo
 await composer.click("#sp-details summary");
 await composer.locator("#sp-details").evaluate((d) => d.closest("section").scrollIntoView());
 await composer.screenshot({ path: path.join(root, "test/composer-system-prompt.png") });
-await composer.selectOption('#model-options select[data-option-id="effort"]', '"xhigh"');
-await composer.selectOption("#runtime", "auto-accept-edits");
+
+// ---------- menú propio de los <select> ----------
+const menu = composer.locator("#select-menu");
+const activeOption = () => menu.locator(".active").textContent();
+await composer.evaluate(() => {
+  window.changes = [];
+  document.addEventListener("change", (e) => window.changes.push(e.target.id));
+});
+await composer.click("#destination");
+await composer.screenshot({ path: path.join(root, "test/composer-select.png") });
+assert.deepEqual(await menu.locator(".select-group").allTextContents(), ["T3 Code", "Tickets"]);
+assert.equal(await menu.getAttribute("aria-label"), "Enviar a");
+await composer.click("#destination");
+assert.equal(await menu.isVisible(), false, "un segundo click lo cierra");
+await composer.click("#destination");
+await composer.keyboard.press("End");
+await composer.keyboard.press("Escape");
+assert.equal(await composer.inputValue("#destination"), "new", "Escape no cambia el valor");
+assert.equal(await composer.evaluate(() => document.activeElement.id), "destination", "el foco vuelve al control");
+await composer.keyboard.press("ArrowDown");
+await composer.keyboard.type("tre");
+assert.equal(await activeOption(), "Trello");
+await composer.click("#title");
+assert.equal(await menu.isVisible(), false, "un click afuera lo cierra");
+assert.deepEqual(await composer.evaluate(() => window.changes), []);
+await composer.focus("#runtime");
+await composer.keyboard.press("Space");
+await composer.keyboard.press("Home");
+await composer.keyboard.press("ArrowDown");
+await composer.keyboard.press("Enter");
+assert.equal(await composer.inputValue("#runtime"), "auto-accept-edits");
+assert.deepEqual(await composer.evaluate(() => window.changes), ["runtime"]);
+await composer.click('#model-options select[data-option-id="effort"]');
+const box = await menu.boundingBox();
+assert.ok(box.y >= 0 && box.y + box.height <= 760, "el menú entra en la ventana");
+await menu.getByRole("option", { name: "xhigh" }).click();
+assert.equal(await composer.inputValue('#model-options select[data-option-id="effort"]'), '"xhigh"');
+assert.equal(await menu.isVisible(), false);
+// Las opciones que llegan con el menú abierto se agregan; si el control se deshabilita, se cierra.
+await composer.click("#project");
+await composer.evaluate(() => document.getElementById("project").append(new Option("Recién llegado", "late")));
+await menu.getByRole("option", { name: "Recién llegado" }).waitFor();
+await composer.evaluate(() => {
+  const project = document.getElementById("project");
+  project.lastElementChild.remove();
+  project.disabled = true;
+});
+await menu.waitFor({ state: "hidden" });
+await composer.evaluate(() => (document.getElementById("project").disabled = false));
+console.log("✓ menú de los <select>: mouse, teclado, búsqueda al escribir, grupos y cambios con el menú abierto");
+
 await composer.click("#submit");
 await composer.waitForSelector("#done:not(.hidden)", { timeout: 20_000 });
 

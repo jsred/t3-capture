@@ -43,7 +43,7 @@ export async function startMockT3({ label = "Mac simulada" } = {}) {
     t3_environment_links: () => ({ links: mock.links }),
     t3_project_list: () => {
       if (mock.projectListError) throw new Error(mock.projectListError);
-      return { projects: [{ id: "p1", title: "Tienda", workspaceRoot: "/tmp/tienda", updatedAt: "2026-11-10T00:00:00Z" }], nextCursor: null };
+      return { projects: [{ id: "p1", title: "Tienda", workspaceRoot: "/tmp/tienda", updatedAt: "2026-11-10T00:00:00Z" }, ...(mock.extraProjects ?? [])], nextCursor: null };
     },
     orchestrator_capabilities: () => ({
       providers: mock.providersDisabled ? [] : [

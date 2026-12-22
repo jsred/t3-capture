@@ -21,8 +21,8 @@
   "version": {
     "license": "MIT",
     "release_notes": {
-      "en-US": "Open Focused Work in a separate window and choose a new or existing T3 thread. Add browser captures to your draft and preview the full message. Pause the queue and reorder pending messages by dragging them or using the arrow buttons. The queue keeps its order and pause state when you close the window.",
-      "es-AR": "Abrí Focused Work en una ventana independiente y elegí un hilo nuevo o existente de T3. Sumá capturas al borrador y revisá el mensaje completo en Vista previa. Pausá la cola y ordená los pendientes arrastrándolos o con las flechas. El orden y la pausa se conservan al cerrar la ventana."
+      "en-US": "Dropdowns now open a menu that matches the extension's design, in light and dark mode. Use the mouse or keyboard, or type the first letters to jump to an option. Projects are listed alphabetically when you send a capture.",
+      "es-AR": "Los desplegables abren un menú con el estilo de la extensión, en claro y en oscuro. Usá el mouse o el teclado, o escribí las primeras letras para saltar a una opción. Los proyectos aparecen en orden alfabético al enviar una captura."
     }
   },
   "developer_comments": {

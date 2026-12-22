@@ -157,6 +157,7 @@ extension/                 fuente común (manifest de Firefox)
   popup/                   botones de captura
   lib/browser-shim.js      alias browser → chrome
   lib/t3client.js          OAuth + cliente MCP de T3
+  lib/select.js            menú propio de los <select>
   lib/tickets.js           clientes y adjuntos de Trello y Notion
   lib/format.js            armado del mensaje
 scripts/
