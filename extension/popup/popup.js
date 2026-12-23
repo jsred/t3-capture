@@ -44,7 +44,7 @@ for (const { id, detail } of pending) {
 }
 document.getElementById("pending-trello").classList.toggle("hidden", !pending.length);
 
-const queues = (await listQueues().catch(() => [])).filter((queue) => queue.status !== "cancelled");
+const queues = (await listQueues().catch(() => [])).filter((queue) => queue.total && queue.status !== "cancelled");
 queues.sort((a, b) => b.createdAt - a.createdAt);
 for (const { id, detail, sent, total, paused } of queues) {
   const button = document.createElement("button");

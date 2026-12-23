@@ -142,9 +142,13 @@ export function withSystemPrompt(message, systemPrompt = "") {
   return limitMessage(`<instrucciones_del_sistema>\n${systemPrompt.trim()}\n</instrucciones_del_sistema>\n\n${message}`);
 }
 
+export function captureInstructions(userText) {
+  return userText.trim() || "_(Sin instrucciones adicionales: revisá el contexto capturado y proponé qué hacer.)_";
+}
+
 export function buildCaptureMessage(captures, options) {
   const { systemPrompt = "", userText = "" } = options ?? {};
-  const instructions = withSystemPrompt(userText.trim() || "_(Sin instrucciones adicionales: revisá el contexto capturado y proponé qué hacer.)_", systemPrompt);
+  const instructions = withSystemPrompt(captureInstructions(userText), systemPrompt);
   const contexts = captures.map(({ capture, options }, index) => {
     const heading = captures.length > 1 ? `## Captura ${index + 1} · ${MODE_LABEL[capture.mode] || capture.mode}` : undefined;
     return captureContext(capture, options, heading);
@@ -177,7 +181,7 @@ export function buildTicketDescription(capture, options = {}) {
   return { description, context, markdown };
 }
 
-function limitMessage(message) {
+export function limitMessage(message) {
   return message.length > MAX_MESSAGE ? message.slice(0, MAX_MESSAGE) + TRUNCATED : message;
 }
 

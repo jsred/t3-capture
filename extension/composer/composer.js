@@ -1085,7 +1085,14 @@ async function submitQueue(device, thread, first) {
   const messages = [first, ...state.drafts.map(draftMessage)].map((draft) => ({ ...draft, requestId: `t3capture-${crypto.randomUUID()}` }));
   const id = focused ? state.queueId ?? crypto.randomUUID() : state.capture.id;
   const captures = [...allMainCaptures(), ...state.drafts.flatMap((draft) => draft.captures)];
-  if (focused) messages[0].label = autoTitle(captures[0], $("user-text").value);
+  if (focused) {
+    const text = $("user-text").value.trim();
+    messages[0].label = autoTitle(captures[0], text);
+    if (captures.length) {
+      messages[0].textLength = text.length;
+      messages[0].captureLabel = autoTitle(captures[0], "");
+    }
+  }
   const captureIds = captures.map((capture) => capture.id);
   try {
     await ensureQueueAlarm();
@@ -1167,7 +1174,9 @@ async function renderQueueDelivery() {
       ? `${message} Los demás mensajes están en pausa.`
       : "Cola en pausa. Reanudala para enviar los pendientes en este orden.";
   }
-  $("queue-progress").textContent = `${queue.sent} de ${queue.total} entregados a T3. ${message}`;
+  $("queue-progress").textContent = queue.total
+    ? `${queue.sent} de ${queue.total} entregados a T3. ${message}`
+    : queue.paused ? "Cola en pausa. Agregá un mensaje para empezar." : "No hay mensajes pendientes.";
   $("queue-confirm").classList.toggle("hidden", queue.status !== "uncertain");
   $("queue-retry").textContent = queue.paused ? "Preparar reintento" : "Reintentar envío";
   $("queue-retry").classList.toggle("hidden", !["error", "uncertain"].includes(queue.status));
@@ -1179,8 +1188,10 @@ async function actOnQueue(action, options) {
     const result = await browser.runtime.sendMessage({ type: "t3capture:queue-action", id: state.queueId, action, ...options });
     if (result?.error) throw new Error(result.error);
     await renderQueueDelivery();
+    return true;
   } catch (error) {
     $("queue-progress").textContent = error.message;
+    return false;
   }
 }
 

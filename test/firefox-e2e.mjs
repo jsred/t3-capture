@@ -327,6 +327,15 @@ try {
   });
   await waitInExtension("composer/", (_win, doc) => doc.getElementById("queue-progress").textContent.includes("0 de 2"), "segundo mensaje en pausa");
   assert.equal(mock.sends.length, 3);
+  await inExtension("composer/", (_win, doc) => doc.querySelector("#queue-items li:first-child .edit-message").click());
+  await waitInExtension("composer/", (_win, doc) => doc.getElementById("queue-dialog").open, "editar captura sin instrucciones");
+  await inExtension("composer/", (win, doc) => {
+    const text = doc.querySelector("#queue-dialog textarea");
+    text.value = "Revisá esta captura";
+    text.dispatchEvent(new win.Event("input"));
+    doc.querySelector("#queue-dialog [value=confirm]").click();
+  });
+  await waitInExtension("composer/", (_win, doc) => doc.querySelector("#queue-items .queue-summary").textContent === "Revisá esta captura", "mensaje editado");
   await inExtension("composer/", (_win, doc) => doc.querySelector("#queue-items li:last-child .move-up").click());
   await waitInExtension("composer/", (_win, doc) => doc.querySelector("#queue-items .queue-summary").textContent === "Primero el texto", "orden actualizado");
   await inExtension("composer/", (_win, doc) => doc.getElementById("queue-pause").click());
@@ -335,6 +344,7 @@ try {
   assert.equal(mock.sends[3].message, "Primero el texto");
   assert.equal(mock.sends[3].mode, "queue");
   assert.equal(mock.sends[4].attachments.length, 1);
+  assert.match(mock.sends[4].message, /^Revisá esta captura[\s\S]*captura-1-full.png/);
   assert.ok(mock.sends.slice(3).every((send) => send.threadId === "existing-1"));
   await closeExtensionWindow("composer/");
   console.log("✓ Firefox permite pausar, ordenar y reanudar capturas y texto en Focused Work");

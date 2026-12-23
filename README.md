@@ -29,7 +29,9 @@ Para trabajar con el navegador en un monitor y la extensión en otro, abrí **T3
 2. En **Escribir**, redactá un mensaje, agregá capturas o combiná ambas cosas. Las capturas que hagas con los atajos, el menú contextual o el popup se suman al borrador de esa ventana. En **Vista previa** podés revisar el mensaje completo y ver cómo cambia al elegir qué imágenes y contexto incluir.
 3. Tocá **Enviar en cola** o usá **⌘ Enter** / **Ctrl Enter**. El editor queda listo para el siguiente mensaje al mismo hilo. Mientras el hilo esté ocupado, los mensajes de texto y las capturas esperan en la extensión.
 
-En **Orden de envío**, arrastrá los mensajes pendientes o usá **↑** y **↓**. Para elegir el orden antes de que salga el primero, tocá **Pausar cola**, agregá los mensajes y tocá **Reanudar cola** cuando estén en el orden que querés. El mensaje que se está enviando o necesita confirmación queda fijo. En un hilo nuevo, las instrucciones del sistema acompañan al primer mensaje que se envíe.
+En **Orden de envío**, usá el lápiz para editar el texto de un pendiente o la papelera para eliminarlo con confirmación. Mientras el diálogo esté abierto, ese mensaje espera y los anteriores pueden seguir enviándose. Al guardar, se conservan las capturas, el lugar en la cola y el borrador que estabas escribiendo.
+
+Para reordenar los pendientes, arrastralos o usá **↑** y **↓**. Para elegir el orden antes de que salga el primero, tocá **Pausar cola**, agregá los mensajes y tocá **Reanudar cola** cuando estén en el orden que querés. El mensaje que se está enviando o necesita confirmación queda fijo. En un hilo nuevo, las instrucciones del sistema acompañan al primer mensaje que se envíe.
 
 **Abrir en T3** abre el hilo sin cerrar el editor. **Volver a Focused Work** trae la ventana al frente. Para cambiar de hilo, tocá **Salir** e iniciá otra sesión. Al cerrar, los envíos continúan salvo que hayas pausado la cola. Podés volver a elegir el mismo hilo o abrir **Colas de T3** en el popup para administrar los pendientes.
 

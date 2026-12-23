@@ -1,5 +1,5 @@
 import { getQueue, listQueues, updateQueue } from "./db.js";
-import { withSystemPrompt } from "./format.js";
+import { autoTitle, captureInstructions, limitMessage, withSystemPrompt } from "./format.js";
 import { getServers } from "./store.js";
 import { McpClient } from "./t3client.js";
 
@@ -57,6 +57,11 @@ async function prepareAttachments(queue, client, files) {
   return attachments;
 }
 
+// El diálogo retiene solo este mensaje. Si se cierra la ventana, el navegador
+// libera el bloqueo y el próximo intento puede continuar sin cambiar la pausa.
+export const withMessageLock = (requestId, action) =>
+  navigator.locks.request(`t3-capture-message-${requestId}`, { ifAvailable: true }, action);
+
 async function dispatchMessages(queue, client) {
   while (queue.messages.length && !stopped(queue)) {
     const { requestId, message, files } = queue.messages[0];
@@ -64,18 +69,22 @@ async function dispatchMessages(queue, client) {
       await save(queue, { status: "uncertain" });
       return;
     }
-    // La pausa y el orden pueden cambiar durante la consulta o la subida.
-    // Reservá el primer lugar en la misma transacción que verifica su identidad.
+    // Evitá subir imágenes en cada alarma mientras el diálogo está abierto.
+    // Volvé a comprobar el bloqueo y la identidad al reservar el envío, porque
+    // el usuario puede editar, eliminar, pausar u ordenar durante la subida.
+    if (queue.focused && !await withMessageLock(requestId, Boolean)) return;
     const stillFirst = (current) => !current.paused && current.messages[0]?.requestId === requestId;
-    let attachments;
+    let attachments, next;
     try {
       attachments = await prepareAttachments(queue, client, files);
+      if (!attachments && queue.status === "waiting") return;
+      next = { status: attachments ? "sending" : "waiting" };
     } catch (error) {
-      queue = await save(queue, (current) => stillFirst(current) ? { status: "error", error: error.message } : {});
-      continue;
+      next = { status: "error", error: error.message };
     }
-    if (!attachments && queue.status === "waiting") return;
-    queue = await save(queue, (current) => stillFirst(current) ? { status: attachments ? "sending" : "waiting" } : {});
+    const reserve = () => save(queue, (current) => stillFirst(current) ? next : {});
+    queue = queue.focused ? await withMessageLock(requestId, (lock) => lock && reserve()) : await reserve();
+    if (!queue) return;
     if (!stillFirst(queue)) continue;
     if (!attachments) return;
     try {
@@ -123,17 +132,44 @@ export async function runQueues() {
   for (const result of results) if (result.status === "rejected") console.error("[t3-capture] cola", result.reason);
 }
 
-export function changeQueue(id, action, { requestId, targetId } = {}) {
+// Las colas anteriores no guardaban el límite entre instrucciones y contexto.
+// En ese caso se muestra el mensaje completo, sin intentar interpretar su Markdown.
+export function queuedText(item) {
+  return item.message.slice(0, item.textLength);
+}
+
+function editMessage(item, text) {
+  const userText = text.trim();
+  if (!userText && !item.captureLabel) throw new Error("Escribí un mensaje.");
+  const context = item.captureLabel ? item.message.slice(captureInstructions(queuedText(item)).length) : "";
+  // Una preparación en curso debe descartar la versión anterior al reservar el envío.
+  return {
+    ...item, requestId: `t3capture-${crypto.randomUUID()}`,
+    message: limitMessage(captureInstructions(userText) + context),
+    textLength: userText.length, label: userText ? autoTitle(null, userText) : item.captureLabel,
+  };
+}
+
+export function changeQueue(id, action, { requestId, targetId, text } = {}) {
   // No esperar el bloqueo de red: el usuario puede ordenar los otros mensajes
   // incluso cuando el primero ya está en tránsito.
-  if (action === "move" || action === "pause" || action === "resume") {
+  if (["move", "edit", "remove", "pause", "resume"].includes(action)) {
     return save({ id }, (current) => {
       if (!current?.focused) throw new Error("Esta cola no es de Focused Work.");
-      if (action !== "move") return { paused: action === "pause" };
+      if (action === "pause" || action === "resume") return { paused: action === "pause" };
       const messages = [...current.messages];
       const from = messages.findIndex((item) => item.requestId === requestId);
+      if (from < firstMovable(current)) throw new Error("El mensaje ya no está pendiente.");
+      if (action === "edit") {
+        messages[from] = editMessage(messages[from], text);
+        return { messages };
+      }
+      if (action === "remove") {
+        messages.splice(from, 1);
+        return { messages, total: current.total - 1, status: messages.length ? current.status : "done" };
+      }
       const to = messages.findIndex((item) => item.requestId === targetId);
-      if (Math.min(from, to) < firstMovable(current)) throw new Error("La cola cambió. Revisá el orden actual.");
+      if (to < firstMovable(current)) throw new Error("La cola cambió. Revisá el orden actual.");
       messages.splice(to, 0, ...messages.splice(from, 1));
       return { messages };
     });
