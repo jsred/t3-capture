@@ -1,5 +1,12 @@
 # Cambios
 
+## [0.5.2] - 2026-12-23
+
+### Agregado
+
+- En **Focused Work**, usá el lápiz para editar el texto de un mensaje pendiente sin perder las capturas, su lugar en la cola ni el borrador que estás escribiendo.
+- Usá la papelera para eliminar un solo mensaje con confirmación. Mientras editás o decidís si eliminarlo, ese mensaje espera y los anteriores pueden seguir enviándose.
+
 ## [0.5.1] - 2026-12-22
 
 ### Cambiado
@@ -58,6 +65,7 @@ En Firefox, la actualización declara el uso de credenciales para conectar los s
 - Un error al guardar preferencias después de un envío exitoso ya no permite reenviar la misma captura por accidente.
 - Cambiar entre hilo nuevo y existente conserva los errores de conexión y mantiene deshabilitados los destinos sin cargar.
 
+[0.5.2]: https://github.com/jsred/t3-capture/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/jsred/t3-capture/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/jsred/t3-capture/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jsred/t3-capture/compare/v0.3.1...v0.4.0

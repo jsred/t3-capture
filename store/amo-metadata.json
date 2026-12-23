@@ -21,8 +21,8 @@
   "version": {
     "license": "MIT",
     "release_notes": {
-      "en-US": "Dropdowns now open a menu that matches the extension's design, in light and dark mode. Use the mouse or keyboard, or type the first letters to jump to an option. Projects are listed alphabetically when you send a capture.",
-      "es-AR": "Los desplegables abren un menú con el estilo de la extensión, en claro y en oscuro. Usá el mouse o el teclado, o escribí las primeras letras para saltar a una opción. Los proyectos aparecen en orden alfabético al enviar una captura."
+      "en-US": "In Focused Work, use the pencil to edit a queued message or the trash icon to remove it after confirmation. The message waits while you edit it. Your captures, queue order and current draft stay intact.",
+      "es-AR": "En Focused Work, usá el lápiz para editar un mensaje pendiente o la papelera para eliminarlo con confirmación. El mensaje espera mientras lo editás. Se conservan las capturas, el orden de la cola y tu borrador."
     }
   },
   "developer_comments": {
